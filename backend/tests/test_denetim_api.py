@@ -14,7 +14,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from tests.conftest import TestAnomaly, TestScanJob, TestUser, TestVerification, auth_header
+from tests.conftest import TestAnomaly, TestAnomalyImage, TestScanJob, TestUser, TestVerification, auth_header
 
 
 def _anomaly(**overrides: Any) -> TestAnomaly:
@@ -142,6 +142,28 @@ async def test_f8_kutu_suzgeci_180_meridyenini_asar(client: AsyncClient, db_sess
     narrow = (await client.get("/api/v1/anomalies/", params={"bbox": "179,-18,180,-16"})).json()
     assert "doğu" not in {i["title"] for i in narrow["data"]}
     assert (await client.get("/api/v1/anomalies/", params={"bbox": "1,2,3"})).status_code == 422
+
+
+async def test_f19_liste_butun_kaynak_karolarini_dondurur(client: AsyncClient, db_session, test_anomaly) -> None:
+    """Keşfet aynı yerin karolarını yan yana gösterir; tek küçük resim karşılaştırma değildir."""
+    for provider in ("maptiler", "esri"):
+        db_session.add(
+            TestAnomalyImage(
+                id=str(uuid.uuid4()),
+                anomaly_id=test_anomaly.id,
+                provider=provider,
+                image_url=f"/media/anomaly_images/{provider}.png",
+                captured_at=datetime.now(timezone.utc),
+            )
+        )
+    await db_session.commit()
+
+    body = (await client.get("/api/v1/anomalies/", params={"min_confidence": 0, "limit": 100})).json()
+    row = next(item for item in body["data"] if item["id"] == str(test_anomaly.id))
+    assert row["tiles"] == [
+        {"provider": "esri", "image_url": "/media/anomaly_images/esri.png"},
+        {"provider": "maptiler", "image_url": "/media/anomaly_images/maptiler.png"},
+    ]
 
 
 async def test_a12_istek_kimligi_suzulur(client: AsyncClient) -> None:

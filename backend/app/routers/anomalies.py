@@ -87,6 +87,13 @@ class PaginatedResponse(BaseModel, Generic[DataT]):
 # ---------------------------------------------------------------------------
 
 
+class AnomalyListTile(BaseModel):
+    """Liste görünümünde yan yana gösterilen kaynak karosu."""
+
+    provider: str = Field(..., description="Görüntü kaynağı", examples=["esri"])
+    image_url: str = Field(..., description="Kanıt karosunun adresi")
+
+
 class AnomalyListItem(BaseModel):
     """GET /anomalies listesinde dönen kısaltılmış anomali özeti."""
 
@@ -116,6 +123,10 @@ class AnomalyListItem(BaseModel):
     status: str = Field(..., description="Doğrulama durumu", examples=["PENDING"])
     detected_at: Optional[datetime] = Field(None, description="Tespit zamanı (UTC)")
     thumbnail_url: Optional[str] = Field(None, description="Küçük resim URL'si")
+    tiles: List[AnomalyListTile] = Field(
+        default_factory=list,
+        description="Aynı konumun bütün kaynaklardaki karoları (kaynak adına göre sıralı)",
+    )
     location_label: Optional[str] = Field(
         None, description="Konumun okunur adı (biliniyorsa, ör. referans taramadaki tesis adı)"
     )
@@ -734,6 +745,11 @@ async def list_anomalies(
                 status=row.status,
                 detected_at=row.detected_at,
                 thumbnail_url=thumbnail,
+                tiles=[
+                    AnomalyListTile(provider=img.provider, image_url=img.image_url)
+                    for img in sorted(images, key=lambda img: img.provider)
+                    if img.image_url
+                ],
                 location_label=_location_label(row.meta_data),
             )
         )
