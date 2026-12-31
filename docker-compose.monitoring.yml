@@ -3,6 +3,7 @@
 #
 # Kullanım:
 #   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+#   (üretimde ilk dosya docker-compose.prod.yml; portlar yalnız sunucunun kendisine açıktır)
 #
 # Erişim:
 #   Prometheus: http://localhost:9090
@@ -23,10 +24,9 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=30d"
-      - "--web.enable-lifecycle"
-      - "--web.enable-admin-api"
+      # Yönetim ve yeniden yükleme uçları kapalı: kimlik doğrulaması yok, veriyi silebilirler.
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     restart: unless-stopped
     depends_on:
       - backend
@@ -39,7 +39,7 @@ services:
     container_name: ghostbuilding-grafana
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-ghostbuilding_admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?.env icinde kendi parolanizi verin}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_HTTP_PORT=3001
       # Provisioning
@@ -49,7 +49,7 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     restart: unless-stopped
     depends_on:
       - prometheus
@@ -66,7 +66,7 @@ services:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
       - "--storage.path=/alertmanager"
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     restart: unless-stopped
     networks:
       - default

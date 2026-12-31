@@ -1,12 +1,55 @@
+# Tek sunuculu üretim yığını. Kurulum: docs/deployment.md
+#
+#   docker compose -f docker-compose.prod.yml --profile with-nginx up -d --build
+#
+# Zorunlu değişkenler (`:?`) eksikse compose açılmaz; yarım yapılandırmayla çalışan sunucudan iyidir.
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-ghostbuilding-backend}
+  build:
+    context: ./backend
+  restart: always
+  volumes:
+    # API kanıt karolarını buradan sunar, işçiler buraya yazar: aynı hacim olmazsa görseller 404 verir.
+    - media_data:/app/data
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:?}
+  REDIS_URL: redis://redis:6379/0
+  SECRET_KEY: ${SECRET_KEY:?}
+  ENVIRONMENT: production
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  # Fransa dışında ikinci kaynak MapTiler'dır; anahtarsız kurulumda oradaki taramalar başarısız olur.
+  MAPTILER_API_KEY: ${MAPTILER_API_KEY:?}
+  FRONTEND_URL: ${NEXT_PUBLIC_APP_URL:?}
+  ALLOWED_ORIGINS: '["${NEXT_PUBLIC_APP_URL:?}"]'
+  # API'nin önünde bir vekil (nginx) var; istemci adresi onun yazdığı başlıktan okunur.
+  TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+  # E-posta (SMTP). SMTP_HOST boşsa gönderim kapalıdır; uygulama yine çalışır.
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  PROMETHEUS_MULTIPROC_DIR: /tmp/metrics
+  WORKER_METRICS_PORT: 9100
+
+x-needs-schema: &needs-schema
+  migrate:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
 
 services:
-  # ── PostgreSQL + PostGIS ─────────────────────────────────────────────────
   db:
     image: postgis/postgis:16-3.4
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,7 +59,6 @@ services:
       retries: 5
     restart: always
 
-  # ── Redis ────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
     healthcheck:
@@ -26,90 +68,80 @@ services:
       retries: 5
     restart: always
 
-  # ── FastAPI Backend ──────────────────────────────────────────────────────
+  # Şema her açılışta bir kez güncellenir; API ve işçiler bunu bekler.
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    restart: "no"
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=${SECRET_KEY}
-      - ENVIRONMENT=production
-      - DEBUG=false
-      # E-posta (SMTP). SMTP_HOST boşsa gönderim kapalıdır; uygulama yine çalışır.
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-587}
-      - SMTP_USERNAME=${SMTP_USERNAME:-}
-      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_FROM=${SMTP_FROM:-}
-      - SMTP_SECURITY=${SMTP_SECURITY:-starttls}
-      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: always
+    <<: *backend
+    # Ölçüm dizini her açılışta boşaltılır: ölmüş süreçlerin sayaçları toplama karışmasın.
+    command: sh -c "rm -rf /tmp/metrics && mkdir -p /tmp/metrics && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4"
+    environment: *backend-env
+    ports:
+      # Yalnız sunucunun kendisinden: kendi vekilinizi kullanıyorsanız buraya bağlayın.
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health/liveness', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on: *needs-schema
 
-  # ── Celery Worker ────────────────────────────────────────────────────────
   celery_worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    command: celery -A app.worker.celery_app worker --loglevel=warning -Q default,scan,scan_batch --concurrency=4
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=${SECRET_KEY}
-      - ENVIRONMENT=production
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: always
+    <<: *backend
+    command: sh -c "rm -rf /tmp/metrics && mkdir -p /tmp/metrics && exec celery -A app.worker.celery_app worker --loglevel=info -Q default,scan,scan_batch --concurrency=4"
+    environment: *backend-env
+    depends_on: *needs-schema
 
-  # ── Celery Beat ──────────────────────────────────────────────────────────
+  # Temizlik, puan yenileme ve haftalık rapor. Bu işçi olmadan beat'in görevleri kuyrukta birikir.
+  celery_maintenance:
+    <<: *backend
+    command: sh -c "rm -rf /tmp/metrics && mkdir -p /tmp/metrics && exec celery -A app.worker.celery_app worker --loglevel=info -Q maintenance --concurrency=1"
+    environment: *backend-env
+    depends_on: *needs-schema
+
   celery_beat:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    command: celery -A app.worker.celery_app beat --loglevel=warning
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=${SECRET_KEY}
-      - ENVIRONMENT=production
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: always
+    <<: *backend
+    command: celery -A app.worker.celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    environment: *backend-env
+    depends_on: *needs-schema
 
-  # ── Next.js Frontend ────────────────────────────────────────────────────
   frontend:
+    image: ${FRONTEND_IMAGE:-ghostbuilding-frontend}
     build:
       context: ./frontend
-      dockerfile: Dockerfile
       args:
+        # NEXT_PUBLIC_* değerleri derlemeye gömülür; değişince imaj yeniden derlenir.
         NEXT_PUBLIC_API_URL: /api/v1
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?}
+        NEXT_PUBLIC_MAPLIBRE_TOKEN: ${NEXT_PUBLIC_MAPLIBRE_TOKEN:-}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     environment:
-      - NEXT_PUBLIC_API_URL=/api/v1
+      # Sunucu tarafı istekler (bulgu sayfası, paylaşım görseli, sitemap) konteyner ağından gider.
+      API_INTERNAL_URL: http://backend:8000/api/v1
+    ports:
+      - "127.0.0.1:3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: always
 
-  # ── Nginx Reverse Proxy (optional) ────────────────────────────────────
   nginx:
     image: nginx:alpine
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # TLS için .env'de NGINX_CONF=nginx.tls.conf ve nginx/certs/{fullchain,privkey}.pem
+      - ./nginx/${NGINX_CONF:-nginx.conf}:/etc/nginx/nginx.conf:ro
+      - ./nginx/locations.conf:/etc/nginx/locations.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - frontend
@@ -120,3 +152,4 @@ services:
 
 volumes:
   postgres_data:
+  media_data:

@@ -290,7 +290,7 @@ class ScanResponse(BaseModel):
         json_schema_extra={
             "example": {
                 "task_id": "d4e5f6a7-b8c9-0123-4567-890abcdef123",
-                "estimated_seconds": 120,
+                "estimated_seconds": 5,
                 "status_url": "/api/v1/anomalies/scan/d4e5f6a7-b8c9-0123-4567-890abcdef123/status",
             }
         }
@@ -512,7 +512,7 @@ async def _get_redis_client():
 
 SCAN_USER_PREFIX = "ratelimit:scan:user:"
 # Dedektörsüz tek karo taraması için bildirilen süre (ölçüm: docs/denetim-2026-12-30.md).
-SCAN_ESTIMATE_SECONDS = 20
+SCAN_ESTIMATE_SECONDS = 5  # ölçüldü (2026-12-31): 0,3–1 sn; pay kuyruk beklemesi içindir
 
 
 async def _take_scan_slot(user_id: str) -> None:

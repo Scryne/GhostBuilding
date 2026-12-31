@@ -33,4 +33,14 @@ scrape_configs:
       - targets: ["backend:8000"]
         labels:
           service: "ghostbuilding-api"
-          environment: "dev"
+    # .env'de METRICS_TOKEN tanımladıysanız aynı değeri buraya yazın:
+    # authorization:
+    #   credentials: "..."
+
+  # ── Celery işçileri (WORKER_METRICS_PORT) ────────────────────────────────
+  # Tarama ve görev ölçümleri işçi süreçlerindedir; API'nin /metrics ucunda görünmez.
+  - job_name: "ghostbuilding-workers"
+    static_configs:
+      - targets: ["celery_worker:9100", "celery_maintenance:9100"]
+        labels:
+          service: "ghostbuilding-workers"

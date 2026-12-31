@@ -24,6 +24,7 @@ Prometheus scraping:
 from __future__ import annotations
 
 import hmac
+import os
 
 from prometheus_client import (
     Counter,
@@ -33,7 +34,9 @@ from prometheus_client import (
     generate_latest,
     CONTENT_TYPE_LATEST,
     REGISTRY,
+    CollectorRegistry,
 )
+from prometheus_client.multiprocess import MultiProcessCollector
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -61,6 +64,7 @@ http_requests_in_progress = Gauge(
     "ghostbuilding_http_requests_in_progress",
     "Şu an işlenen HTTP istek sayısı",
     ["method"],
+    multiprocess_mode="livesum",
 )
 
 
@@ -153,7 +157,12 @@ async def metrics_endpoint(request: Request) -> Response:
         given = request.headers.get("authorization", "")
         if not hmac.compare_digest(given.encode(), f"Bearer {settings.METRICS_TOKEN}".encode()):
             return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    registry = REGISTRY
+    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        # uvicorn --workers N: tek sürecin sayacı değil, hepsinin toplamı.
+        registry = CollectorRegistry()
+        MultiProcessCollector(registry)
     return Response(
-        content=generate_latest(REGISTRY),
+        content=generate_latest(registry),
         media_type=CONTENT_TYPE_LATEST,
     )

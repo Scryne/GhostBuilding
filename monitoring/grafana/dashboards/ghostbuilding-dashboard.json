@@ -23,7 +23,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
       "id": 100,
-      "title": "🔍 API Overview",
+      "title": "API Overview",
       "type": "row"
     },
     {
@@ -241,7 +241,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
       "id": 101,
-      "title": "🛰️ Anomaly Detection",
+      "title": "Anomaly Detection",
       "type": "row"
     },
     {
@@ -314,7 +314,7 @@
       "type": "stat",
       "targets": [
         {
-          "expr": "ghostbuilding_active_scans",
+          "expr": "sum(ghostbuilding_active_scans)",
           "legendFormat": "Active"
         }
       ]
@@ -347,7 +347,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 40 },
       "id": 102,
-      "title": "⚙️ Celery Tasks",
+      "title": "Celery Tasks",
       "type": "row"
     },
     {
@@ -404,7 +404,7 @@
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 49 },
       "id": 103,
-      "title": "💾 Cache Performance",
+      "title": "Cache Performance",
       "type": "row"
     },
     {

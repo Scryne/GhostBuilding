@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-ghostbuilding}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -37,6 +37,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
+    user: "0"  # bağlanan kaynak klasörüne yazabilsin (imajın kendisi kök olmayan kullanıcıyla koşar)
     volumes:
       - ./backend:/app
     environment:
@@ -69,6 +70,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     command: celery -A app.worker.celery_app worker --loglevel=info -Q default,scan,scan_batch --concurrency=4
+    user: "0"  # bağlanan kaynak klasörüne yazabilsin (imajın kendisi kök olmayan kullanıcıyla koşar)
     volumes:
       - ./backend:/app
     environment:
@@ -76,6 +78,8 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=${SECRET_KEY:-supersecretkey_change_in_production}
       - MAPTILER_API_KEY=${MAPTILER_API_KEY:-}
+      - WORKER_METRICS_PORT=9100
+      - PROMETHEUS_MULTIPROC_DIR=/tmp/metrics
     depends_on:
       db:
         condition: service_healthy
@@ -88,7 +92,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    command: celery -A app.worker.celery_app beat --loglevel=info
+    command: celery -A app.worker.celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    user: "0"  # bağlanan kaynak klasörüne yazabilsin (imajın kendisi kök olmayan kullanıcıyla koşar)
     volumes:
       - ./backend:/app
     environment:
@@ -96,6 +101,8 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=${SECRET_KEY:-supersecretkey_change_in_production}
       - MAPTILER_API_KEY=${MAPTILER_API_KEY:-}
+      - WORKER_METRICS_PORT=9100
+      - PROMETHEUS_MULTIPROC_DIR=/tmp/metrics
     depends_on:
       db:
         condition: service_healthy
@@ -109,6 +116,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     command: celery -A app.worker.celery_app worker --loglevel=info -Q maintenance --concurrency=2
+    user: "0"  # bağlanan kaynak klasörüne yazabilsin (imajın kendisi kök olmayan kullanıcıyla koşar)
     volumes:
       - ./backend:/app
     environment:
@@ -116,6 +124,8 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=${SECRET_KEY:-supersecretkey_change_in_production}
       - MAPTILER_API_KEY=${MAPTILER_API_KEY:-}
+      - WORKER_METRICS_PORT=9100
+      - PROMETHEUS_MULTIPROC_DIR=/tmp/metrics
     depends_on:
       db:
         condition: service_healthy
@@ -131,10 +141,11 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
         NEXT_PUBLIC_MAPLIBRE_TOKEN: ${NEXT_PUBLIC_MAPLIBRE_TOKEN:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
       # Sunucu tarafı istekler (bulgu sayfası, sitemap) konteyner ağından gider
       - API_INTERNAL_URL=http://backend:8000/api/v1
     depends_on:

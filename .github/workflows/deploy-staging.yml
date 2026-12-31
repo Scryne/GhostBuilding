@@ -1,7 +1,8 @@
 name: Staging Deployment
 
 # Manual only: there is no staging server yet. Set STAGING_HOST, STAGING_USERNAME and
-# STAGING_SSH_KEY secrets before running it.
+# STAGING_SSH_KEY secrets and the STAGING_APP_URL variable before running it. The server needs
+# the repository's compose file and its own .env in /opt/ghostbuilding (docs/deployment.md).
 on:
   workflow_dispatch:
 
@@ -52,31 +53,40 @@ jobs:
         with:
           context: ./frontend
           push: true
+          # NEXT_PUBLIC_* imaja gömülür; verilmezse ön yüz kullanıcının kendi localhost'una bağlanmaya çalışır.
+          build-args: |
+            NEXT_PUBLIC_API_URL=/api/v1
+            NEXT_PUBLIC_APP_URL=${{ vars.STAGING_APP_URL }}
+            NEXT_PUBLIC_MAPLIBRE_TOKEN=${{ vars.STAGING_MAPLIBRE_TOKEN }}
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
 
   deploy:
-    name: Deploy to Staging ECS / VPS via SSH
+    name: Deploy to staging over SSH
     needs: build-and-push
     runs-on: ubuntu-latest
+    permissions:
+      packages: read
     steps:
       - name: SSH Command Execution
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          TAG: ${{ github.ref_name }}
         with:
           host: ${{ secrets.STAGING_HOST }}
           username: ${{ secrets.STAGING_USERNAME }}
           key: ${{ secrets.STAGING_SSH_KEY }}
+          envs: GHCR_TOKEN,GHCR_USER,IMAGE,TAG
           script: |
+            set -eu
             cd /opt/ghostbuilding
-            
-            # Authenticate GHCR on the staging machine
-            echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            
-            # Pull latest images corresponding to prod tags
-            docker compose -f docker-compose.prod.yml pull
-            
-            # Migrate Database Context
-            docker compose -f docker-compose.prod.yml run --rm backend python -m alembic upgrade head
-            
-            # Recreate containers without downtime
-            docker compose -f docker-compose.prod.yml up -d
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            # Registry adları küçük harflidir.
+            image=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+            export BACKEND_IMAGE="$image-backend:$TAG" FRONTEND_IMAGE="$image-frontend:$TAG"
+            docker compose -f docker-compose.prod.yml --profile with-nginx pull
+            # Şema göçü yığının `migrate` servisidir; API ve işçiler onu bekler.
+            docker compose -f docker-compose.prod.yml --profile with-nginx up -d --no-build

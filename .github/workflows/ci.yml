@@ -37,16 +37,24 @@ jobs:
       - name: Pytest
         run: pytest -q
 
-      - name: Dependency audit
-        run: |
-          pip install pip-audit
-          pip-audit -r requirements.txt
+  # Kendi işinde: yeni yayımlanan bir açık CI'ı kırmızı yapar, ama testlerin ve imaj derlemesinin
+  # sonucunu gizlemez. Sıklığı, eşiği ve kapsamı değişmedi.
+  backend-audit:
+    name: Backend dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r backend/requirements.txt
 
   # The migrations had never run on a PostGIS database outside Docker: tests use their own schema, and the local
   # Postgres on the development machine has no PostGIS (2026-11-25). Each push now applies every migration to the
   # same image production uses, takes them all back and applies them again.
   migrations:
-    name: Migrations (PostGIS)
+    name: Migrations and PostGIS tests
     runs-on: ubuntu-latest
     services:
       db:
@@ -75,13 +83,25 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Upgrade to head
         run: alembic upgrade head
 
       - name: Every migration reverses
         run: alembic downgrade base && alembic upgrade head
+
+      - name: Models match the schema
+        run: alembic check
+
+      # Races, spatial queries and engine writes that SQLite cannot show.
+      - name: PostGIS tests
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/postgres" -c "CREATE DATABASE ghostbuilding_test"
+          DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
+          pytest -q tests_pg
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ghostbuilding_test
 
   frontend:
     name: Frontend (Node 22)
@@ -115,3 +135,37 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - name: Build compose services
         run: docker compose -f docker-compose.yml build backend frontend
+
+      # Üretim yığını gerçekten açılıyor mu: göç, API, iki işçi, beat, ön yüz ve nginx.
+      - name: Production stack starts
+        env:
+          POSTGRES_USER: ghost
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ghost
+          SECRET_KEY: ci-only-secret-key-that-is-long-enough-0123456789
+          MAPTILER_API_KEY: ci-placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost
+        run: |
+          compose="docker compose -f docker-compose.prod.yml --profile with-nginx"
+          $compose up -d --build
+          for i in $(seq 45); do
+            curl -fsS http://localhost/api/v1/health | tee /tmp/health | grep -q '"celery":"running"' && break
+            sleep 2
+          done
+          cat /tmp/health
+          grep -q '"status":"healthy"' /tmp/health
+          curl -fsS -o /dev/null -w 'web %{http_code}\n' http://localhost/
+          curl -fsS -o /dev/null -w 'og %{http_code}\n' http://localhost/api/og
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/media/anomaly_images/yok.png)" = 404
+          $compose ps -a
+          test -z "$($compose ps --status restarting -q)"
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml --profile with-nginx logs --tail 60
+        env:
+          POSTGRES_USER: ghost
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ghost
+          SECRET_KEY: ci-only-secret-key-that-is-long-enough-0123456789
+          MAPTILER_API_KEY: ci-placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost
