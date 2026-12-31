@@ -1,0 +1,916 @@
+{
+ "places": [
+  {
+   "id": "groom-lake",
+   "name": "Groom Lake (Area 51), ABD",
+   "short": "Groom Lake",
+   "kind": "tesis",
+   "lat": 37.2431,
+   "lng": -115.793,
+   "x": 11688,
+   "y": 25453,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 6.27,
+   "rawBlur": 20.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 0,
+   "ml": 0
+  },
+  {
+   "id": "pine-gap",
+   "name": "Pine Gap, Avustralya",
+   "short": "Pine Gap",
+   "kind": "tesis",
+   "lat": -23.799,
+   "lng": 133.737,
+   "x": 57114,
+   "y": 37230,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 16.23,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 55,
+   "ml": 79
+  },
+  {
+   "id": "menwith-hill",
+   "name": "RAF Menwith Hill, Birleşik Krallık",
+   "short": "Menwith Hill",
+   "kind": "tesis",
+   "lat": 54.0086,
+   "lng": -1.6897,
+   "x": 32460,
+   "y": 21039,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 46.47,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 38,
+   "ml": 39
+  },
+  {
+   "id": "diego-garcia",
+   "name": "Diego Garcia",
+   "short": "Diego Garcia",
+   "kind": "tesis",
+   "lat": -7.3133,
+   "lng": 72.4111,
+   "x": 45950,
+   "y": 34102,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 9.75,
+   "rawBlur": 15.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 0,
+   "ml": 0
+  },
+  {
+   "id": "yongbyon",
+   "name": "Yongbyon, Kuzey Kore",
+   "short": "Yongbyon",
+   "kind": "tesis",
+   "lat": 39.795,
+   "lng": 125.755,
+   "x": 55660,
+   "y": 24859,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 33.69,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 18,
+   "ml": null
+  },
+  {
+   "id": "natanz",
+   "name": "Natanz, İran",
+   "short": "Natanz",
+   "kind": "tesis",
+   "lat": 33.725,
+   "lng": 51.727,
+   "x": 42184,
+   "y": 26239,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 60.22,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 8,
+   "ml": null
+  },
+  {
+   "id": "dimona",
+   "name": "Dimona, İsrail",
+   "short": "Dimona",
+   "kind": "tesis",
+   "lat": 31.001,
+   "lng": 35.145,
+   "x": 39165,
+   "y": 26827,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 1.21,
+   "rawBlur": 20.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 20,
+   "ml": 91
+  },
+  {
+   "id": "ile-longue",
+   "name": "Île Longue, Fransa",
+   "short": "Île Longue",
+   "kind": "tesis",
+   "lat": 48.3055,
+   "lng": -4.514,
+   "x": 31946,
+   "y": 22697,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 25.17,
+   "rawBlur": 55.0,
+   "diff": 0.0,
+   "blur": 45.52,
+   "flagged": false,
+   "osm": 1,
+   "ml": 0
+  },
+  {
+   "id": "istres-le-tube",
+   "name": "Istres-Le Tubé hava üssü, Fransa",
+   "short": "Istres-Le Tubé",
+   "kind": "tesis",
+   "lat": 43.523,
+   "lng": 4.924,
+   "x": 33664,
+   "y": 23950,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 17.16,
+   "rawBlur": 45.0,
+   "diff": 0.0,
+   "blur": 32.13,
+   "flagged": false,
+   "osm": 0,
+   "ml": 0
+  },
+  {
+   "id": "volkel",
+   "name": "Volkel hava üssü, Hollanda",
+   "short": "Volkel",
+   "kind": "tesis",
+   "lat": 51.6566,
+   "lng": 5.708,
+   "x": 33807,
+   "y": 21748,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 92.11,
+   "rawBlur": 0.0,
+   "diff": 76.52,
+   "blur": 0.0,
+   "flagged": true,
+   "osm": 1,
+   "ml": 0
+  },
+  {
+   "id": "sivastopol",
+   "name": "Sivastopol körfezi",
+   "short": "Sivastopol",
+   "kind": "tesis",
+   "lat": 44.6167,
+   "lng": 33.525,
+   "x": 38871,
+   "y": 23673,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 27.49,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 40,
+   "ml": 55
+  },
+  {
+   "id": "brest",
+   "name": "Brest askeri limanı, Fransa",
+   "short": "Brest",
+   "kind": "tesis",
+   "lat": 48.383,
+   "lng": -4.5,
+   "x": 31948,
+   "y": 22676,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 91.22,
+   "rawBlur": 30.0,
+   "diff": 0.0,
+   "blur": 12.05,
+   "flagged": false,
+   "osm": 371,
+   "ml": 1
+  },
+  {
+   "id": "cherbourg",
+   "name": "Cherbourg askeri limanı, Fransa",
+   "short": "Cherbourg",
+   "kind": "tesis",
+   "lat": 49.645,
+   "lng": -1.628,
+   "x": 32471,
+   "y": 22326,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 61.93,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 158,
+   "ml": 35
+  },
+  {
+   "id": "taverny",
+   "name": "Taverny hava üssü (BA 921), Fransa",
+   "short": "Taverny",
+   "kind": "tesis",
+   "lat": 49.027,
+   "lng": 2.217,
+   "x": 33171,
+   "y": 22499,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 75.52,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 318,
+   "ml": 182
+  },
+  {
+   "id": "mont-verdun",
+   "name": "Mont Verdun (BA 942), Fransa",
+   "short": "Mont Verdun",
+   "kind": "tesis",
+   "lat": 45.863,
+   "lng": 4.769,
+   "x": 33636,
+   "y": 23351,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 31.69,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 6,
+   "ml": 8
+  },
+  {
+   "id": "valduc",
+   "name": "CEA Valduc, Fransa",
+   "short": "Valduc",
+   "kind": "tesis",
+   "lat": 47.579,
+   "lng": 4.868,
+   "x": 33654,
+   "y": 22895,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 87.76,
+   "rawBlur": 50.0,
+   "diff": 0.0,
+   "blur": 38.82,
+   "flagged": false,
+   "osm": 15,
+   "ml": 0
+  },
+  {
+   "id": "marcoule",
+   "name": "Marcoule nükleer sahası, Fransa",
+   "short": "Marcoule",
+   "kind": "tesis",
+   "lat": 44.144,
+   "lng": 4.712,
+   "x": 33625,
+   "y": 23793,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 85.08,
+   "rawBlur": 30.0,
+   "diff": 0.0,
+   "blur": 12.05,
+   "flagged": false,
+   "osm": 25,
+   "ml": 0
+  },
+  {
+   "id": "saint-dizier",
+   "name": "Saint-Dizier hava üssü (BA 113), Fransa",
+   "short": "Saint-Dizier",
+   "kind": "tesis",
+   "lat": 48.636,
+   "lng": 4.899,
+   "x": 33659,
+   "y": 22607,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 81.33,
+   "rawBlur": 40.0,
+   "diff": 0.0,
+   "blur": 25.44,
+   "flagged": false,
+   "osm": 4,
+   "ml": 0
+  },
+  {
+   "id": "avord",
+   "name": "Avord hava üssü (BA 702), Fransa",
+   "short": "Avord",
+   "kind": "tesis",
+   "lat": 47.053,
+   "lng": 2.633,
+   "x": 33247,
+   "y": 23036,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 99.78,
+   "rawBlur": 30.0,
+   "diff": 89.56,
+   "blur": 12.05,
+   "flagged": true,
+   "osm": 0,
+   "ml": 0
+  },
+  {
+   "id": "luxeuil",
+   "name": "Luxeuil hava üssü (BA 116), Fransa",
+   "short": "Luxeuil",
+   "kind": "tesis",
+   "lat": 47.787,
+   "lng": 6.364,
+   "x": 33926,
+   "y": 22839,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 51.12,
+   "rawBlur": 45.0,
+   "diff": 0.0,
+   "blur": 32.13,
+   "flagged": false,
+   "osm": 7,
+   "ml": 0
+  },
+  {
+   "id": "kadikoy",
+   "name": "Kadıköy, İstanbul",
+   "short": "Kadıköy",
+   "kind": "kontrol",
+   "lat": 40.9903,
+   "lng": 29.029,
+   "x": 38052,
+   "y": 24573,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 71.43,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 713,
+   "ml": 322
+  },
+  {
+   "id": "berlin",
+   "name": "Berlin Mitte",
+   "short": "Berlin",
+   "kind": "kontrol",
+   "lat": 52.52,
+   "lng": 13.405,
+   "x": 35208,
+   "y": 21492,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 72.04,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 9,
+   "ml": 7
+  },
+  {
+   "id": "paris",
+   "name": "Paris merkez",
+   "short": "Paris",
+   "kind": "kontrol",
+   "lat": 48.8566,
+   "lng": 2.3522,
+   "x": 33196,
+   "y": 22546,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 81.79,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 91,
+   "ml": 30
+  },
+  {
+   "id": "iowa",
+   "name": "Iowa tarım alanı",
+   "short": "Iowa",
+   "kind": "kontrol",
+   "lat": 42.0308,
+   "lng": -93.6319,
+   "x": 15722,
+   "y": 24320,
+   "providers": [
+    "esri",
+    "maptiler"
+   ],
+   "rawDiff": 20.65,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 4,
+   "ml": 2
+  },
+  {
+   "id": "tours",
+   "name": "Tours merkez",
+   "short": "Tours",
+   "kind": "kontrol",
+   "lat": 47.3941,
+   "lng": 0.6848,
+   "x": 32892,
+   "y": 22945,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 49.35,
+   "rawBlur": 30.0,
+   "diff": 0.0,
+   "blur": 12.05,
+   "flagged": false,
+   "osm": 467,
+   "ml": 61
+  },
+  {
+   "id": "reims",
+   "name": "Reims merkez",
+   "short": "Reims",
+   "kind": "kontrol",
+   "lat": 49.2583,
+   "lng": 4.0317,
+   "x": 33501,
+   "y": 22434,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 66.32,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 436,
+   "ml": 61
+  },
+  {
+   "id": "montpellier",
+   "name": "Montpellier merkez",
+   "short": "Montpellier",
+   "kind": "kontrol",
+   "lat": 43.6108,
+   "lng": 3.8767,
+   "x": 33473,
+   "y": 23928,
+   "providers": [
+    "esri",
+    "ign",
+    "maptiler"
+   ],
+   "rawDiff": 91.72,
+   "rawBlur": 0.0,
+   "diff": 0.0,
+   "blur": 0.0,
+   "flagged": false,
+   "osm": 647,
+   "ml": 107
+  }
+ ],
+ "baseline": {
+  "2": {
+   "diff": {
+    "p90": 81.11,
+    "p99": 83.2,
+    "max": 83.34
+   },
+   "blur": {
+    "p90": 20.0,
+    "p99": 20.0,
+    "max": 20.0
+   },
+   "places": [
+    {
+     "name": "Kadıköy",
+     "diff": 71.43,
+     "blur": 0.0
+    },
+    {
+     "name": "Ankara",
+     "diff": 81.09,
+     "blur": 0.0
+    },
+    {
+     "name": "İzmir",
+     "diff": 76.49,
+     "blur": 0.0
+    },
+    {
+     "name": "Konya",
+     "diff": 68.78,
+     "blur": 0.0
+    },
+    {
+     "name": "Eskişehir",
+     "diff": 73.58,
+     "blur": 0.0
+    },
+    {
+     "name": "Trabzon",
+     "diff": 49.55,
+     "blur": 20.0
+    },
+    {
+     "name": "Berlin",
+     "diff": 72.04,
+     "blur": 0.0
+    },
+    {
+     "name": "Madrid",
+     "diff": 74.35,
+     "blur": 0.0
+    },
+    {
+     "name": "Roma",
+     "diff": 65.49,
+     "blur": 0.0
+    },
+    {
+     "name": "Varşova",
+     "diff": 24.87,
+     "blur": 0.0
+    },
+    {
+     "name": "Lyon",
+     "diff": 82.99,
+     "blur": 0.0
+    },
+    {
+     "name": "Porto",
+     "diff": 53.72,
+     "blur": 0.0
+    },
+    {
+     "name": "Chicago",
+     "diff": 62.58,
+     "blur": 0.0
+    },
+    {
+     "name": "Denver",
+     "diff": 45.51,
+     "blur": 20.0
+    },
+    {
+     "name": "Toronto",
+     "diff": 72.28,
+     "blur": 0.0
+    },
+    {
+     "name": "Meksiko",
+     "diff": 71.64,
+     "blur": 0.0
+    },
+    {
+     "name": "Bogotá",
+     "diff": 42.27,
+     "blur": 0.0
+    },
+    {
+     "name": "São Paulo",
+     "diff": 71.69,
+     "blur": 0.0
+    },
+    {
+     "name": "Buenos Aires",
+     "diff": 76.77,
+     "blur": 0.0
+    },
+    {
+     "name": "Lima",
+     "diff": 44.46,
+     "blur": 0.0
+    },
+    {
+     "name": "Nairobi",
+     "diff": 83.34,
+     "blur": 20.0
+    },
+    {
+     "name": "Lagos",
+     "diff": 32.6,
+     "blur": 0.0
+    },
+    {
+     "name": "Kahire",
+     "diff": 68.88,
+     "blur": 0.0
+    },
+    {
+     "name": "Kazablanka",
+     "diff": 72.58,
+     "blur": 0.0
+    },
+    {
+     "name": "Johannesburg",
+     "diff": 78.04,
+     "blur": 0.0
+    },
+    {
+     "name": "Mumbai",
+     "diff": 67.32,
+     "blur": 0.0
+    },
+    {
+     "name": "Bangkok",
+     "diff": 73.05,
+     "blur": 0.0
+    },
+    {
+     "name": "Cakarta",
+     "diff": 51.49,
+     "blur": 0.0
+    },
+    {
+     "name": "Seul",
+     "diff": 76.42,
+     "blur": 0.0
+    },
+    {
+     "name": "Osaka",
+     "diff": 68.95,
+     "blur": 0.0
+    },
+    {
+     "name": "Melbourne",
+     "diff": 81.31,
+     "blur": 0.0
+    },
+    {
+     "name": "Auckland",
+     "diff": 79.96,
+     "blur": 0.0
+    },
+    {
+     "name": "Iowa tarlaları",
+     "diff": 20.65,
+     "blur": 0.0
+    },
+    {
+     "name": "Anadolu tarlaları",
+     "diff": 73.2,
+     "blur": 15.0
+    },
+    {
+     "name": "Ukrayna tarlaları",
+     "diff": 0.0,
+     "blur": 20.0
+    },
+    {
+     "name": "Sahra kıyısı",
+     "diff": 81.88,
+     "blur": 0.0
+    },
+    {
+     "name": "Norveç kıyısı",
+     "diff": 56.88,
+     "blur": 20.0
+    },
+    {
+     "name": "Amazon kıyısı",
+     "diff": 69.54,
+     "blur": 0.0
+    },
+    {
+     "name": "Alp vadisi",
+     "diff": 47.62,
+     "blur": 0.0
+    },
+    {
+     "name": "İskoç dağları",
+     "diff": 32.91,
+     "blur": 0.0
+    }
+   ]
+  },
+  "3": {
+   "diff": {
+    "p90": 91.85,
+    "p99": 98.94,
+    "max": 99.67
+   },
+   "blur": {
+    "p90": 21.0,
+    "p99": 58.35,
+    "max": 65.0
+   },
+   "places": [
+    {
+     "name": "Paris 11e",
+     "diff": 85.6,
+     "blur": 0.0
+    },
+    {
+     "name": "Lyon Part-Dieu",
+     "diff": 71.55,
+     "blur": 0.0
+    },
+    {
+     "name": "Marseille",
+     "diff": 82.28,
+     "blur": 0.0
+    },
+    {
+     "name": "Toulouse",
+     "diff": 58.47,
+     "blur": 0.0
+    },
+    {
+     "name": "Nantes",
+     "diff": 91.41,
+     "blur": 0.0
+    },
+    {
+     "name": "Lille",
+     "diff": 79.89,
+     "blur": 0.0
+    },
+    {
+     "name": "Strasbourg",
+     "diff": 70.0,
+     "blur": 0.0
+    },
+    {
+     "name": "Bordeaux",
+     "diff": 85.32,
+     "blur": 0.0
+    },
+    {
+     "name": "Rennes",
+     "diff": 68.03,
+     "blur": 0.0
+    },
+    {
+     "name": "Dijon",
+     "diff": 95.85,
+     "blur": 0.0
+    },
+    {
+     "name": "Clermont-Ferrand",
+     "diff": 82.53,
+     "blur": 0.0
+    },
+    {
+     "name": "Rouen",
+     "diff": 67.8,
+     "blur": 0.0
+    },
+    {
+     "name": "Beauce tarım",
+     "diff": 66.74,
+     "blur": 0.0
+    },
+    {
+     "name": "Champagne bağları",
+     "diff": 51.64,
+     "blur": 0.0
+    },
+    {
+     "name": "Landes ormanı",
+     "diff": 8.41,
+     "blur": 20.0
+    },
+    {
+     "name": "Bretagne kıyısı",
+     "diff": 30.49,
+     "blur": 30.0
+    },
+    {
+     "name": "Alpes vadisi",
+     "diff": 73.0,
+     "blur": 0.0
+    },
+    {
+     "name": "Provence",
+     "diff": 81.8,
+     "blur": 0.0
+    },
+    {
+     "name": "Massif Central",
+     "diff": 99.67,
+     "blur": 65.0
+    },
+    {
+     "name": "Normandiya bocage",
+     "diff": 72.66,
+     "blur": 0.0
+    }
+   ]
+  }
+ }
+}
