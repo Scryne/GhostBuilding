@@ -102,9 +102,14 @@ def test_sansur_puani_tabana_gore_olceklenir() -> None:
     from app.services.analyzers.blur_detector import censorship_to_score
 
     assert censorship_to_score(0.0) == 0.0
-    assert censorship_to_score(15.0) == 0.0  # sıradan konumların %90'ı bu kadar
-    assert censorship_to_score(20.0) == pytest.approx(50.0)  # taban p99
+    # İki kaynakta p90 = p99 = 20: sıradan konumların görebildiği en yüksek değer işaret değildir.
+    assert censorship_to_score(20.0) == 0.0
     assert censorship_to_score(25.0) > 50.0
+    # Üç kaynakta aralık ölçülebilir: p90'a kadar 0, p99'da tam 50.
+    assert censorship_to_score(21.0, 3) == 0.0
+    assert 0.0 < censorship_to_score(25.0, 3) < 50.0  # iki kaynaklı eşikle işaretlenirdi
+    assert censorship_to_score(58.35, 3) == pytest.approx(50.0)
+    assert censorship_to_score(75.0, 3) > 50.0
 
 
 def test_taban_ustu_bulaniklik_sansurlu_bolge_adayi_uretir(monkeypatch: pytest.MonkeyPatch) -> None:

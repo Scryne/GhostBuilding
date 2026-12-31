@@ -124,7 +124,8 @@ async def test_history_endpoint_queues_once_then_reports_pending(client: AsyncCl
 
     assert first.status_code == 200 and first.json()["status"] == "pending"
     assert second.json()["status"] == "pending"
-    task.delay.assert_called_once_with(str(anomaly.id))
+    task.apply_async.assert_called_once()
+    assert task.apply_async.call_args.kwargs["args"] == (str(anomaly.id),)
 
 
 @pytest.mark.asyncio
@@ -142,7 +143,7 @@ async def test_history_endpoint_returns_ready_history_without_queueing(client: A
 
     assert response.json()["status"] == "ready"
     assert response.json()["snapshots"][0]["year"] == 2016
-    task.delay.assert_not_called()
+    task.apply_async.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -152,7 +153,7 @@ async def test_history_endpoint_requeues_a_stuck_job(client: AsyncClient, db_ses
     task = MagicMock()
     with patch("app.tasks.scan_tasks.build_anomaly_history", task):
         await client.get(f"/api/v1/anomalies/{anomaly.id}/history")
-    task.delay.assert_called_once()
+    task.apply_async.assert_called_once()
 
 
 @pytest.mark.asyncio

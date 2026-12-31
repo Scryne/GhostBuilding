@@ -188,7 +188,8 @@ async def test_uc_bir_kez_kuyruga_atar(client: AsyncClient, db_session: AsyncSes
         second = await client.get(f"/api/v1/anomalies/{anomaly.id}/ml-footprints")
     assert first.status_code == 200 and first.json()["status"] == "pending"
     assert second.json()["status"] == "pending"
-    task.delay.assert_called_once_with(str(anomaly.id))
+    task.apply_async.assert_called_once()
+    assert task.apply_async.call_args.kwargs["args"] == (str(anomaly.id),)
 
 
 @pytest.mark.asyncio
@@ -206,7 +207,7 @@ async def test_uc_hazir_kaniti_dondurur(client: AsyncClient, db_session: AsyncSe
     body = r.json()
     assert (body["status"], body["osm"], body["ml"], body["flag"]) == ("ready", 371, 1, True)
     assert body["baseline"]["baseline_n"] == 49
-    task.delay.assert_not_called()
+    task.apply_async.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -216,7 +217,7 @@ async def test_uc_basarisizi_bir_saat_sonra_yeniden_dener(client: AsyncClient, d
     task = MagicMock()
     with patch("app.tasks.scan_tasks.build_anomaly_ml_footprints", task):
         await client.get(f"/api/v1/anomalies/{anomaly.id}/ml-footprints")
-    task.delay.assert_called_once()
+    task.apply_async.assert_called_once()
 
 
 @pytest.mark.asyncio

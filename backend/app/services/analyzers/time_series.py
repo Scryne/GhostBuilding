@@ -18,7 +18,7 @@ import logging
 import os
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -459,7 +459,7 @@ class TimeSeriesAnalyzer:
         from app.services.tile_fetcher import WaybackFetcher, TileProvider
 
         yb = years_back or self._years_back
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         date_from = datetime(now.year - yb, 1, 1)
         date_to = now
 
@@ -1055,7 +1055,7 @@ class ChangeVisualizer:
 
     def _generate_filename(self, prefix: str, ext: str) -> str:
         """Benzersiz dosya adi uretir."""
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).replace(tzinfo=None).strftime("%Y%m%d_%H%M%S")
         unique_id = uuid.uuid4().hex[:8]
         return f"{prefix}_{timestamp}_{unique_id}.{ext}"
 

@@ -20,6 +20,7 @@ Kullanım:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -42,6 +43,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.models.enums import UserRole
 from app.services import email_service
+from app.utils.redis_client import get_shared_redis
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +72,11 @@ PASSWORD_RESET_AUDIENCE = "ghostbuilding:password-reset"
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# bcrypt 72 bayttan sonrasını yok sayar; daha uzun şifre kabul edilirse sonu sessizce işe yaramaz.
+BCRYPT_MAX_BYTES = 72
+# Hesap yokken de aynı süreyi harcamak için doğrulanan, hiçbir şifreyle eşleşmeyen hash.
+_DUMMY_HASH: Optional[str] = None
+
 # ---------------------------------------------------------------------------
 # OAuth2 şeması — Swagger UI ile uyumlu
 # ---------------------------------------------------------------------------
@@ -92,8 +99,8 @@ oauth2_scheme_optional = OAuth2PasswordBearer(
 
 
 async def _get_redis() -> aioredis.Redis:
-    """Async Redis client döndürür."""
-    return aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+    """Paylaşılan async Redis client'ı döndürür (kapatılmaz)."""
+    return get_shared_redis()
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +147,27 @@ class AuthService:
         """
         return pwd_context.verify(plain_password, hashed_password)
 
+    # bcrypt bilerek yavaştır (~0,2 sn). Olay döngüsünde koşarsa o sürede bütün istekler durur;
+    # uçlar bu iki sürümü kullanır.
+
+    @classmethod
+    async def hash_password_async(cls, password: str) -> str:
+        return await asyncio.to_thread(cls.hash_password, password)
+
+    @classmethod
+    async def verify_password_async(cls, plain_password: str, hashed_password: Optional[str]) -> bool:
+        """
+        Hash yoksa (hesap yok ya da şifresiz) sahte hash doğrulanır ve ``False`` döner: yanıt süresi
+        adresin kayıtlı olup olmadığını ele vermez.
+        """
+        global _DUMMY_HASH
+        if hashed_password:
+            return await asyncio.to_thread(cls.verify_password, plain_password, hashed_password)
+        if _DUMMY_HASH is None:
+            _DUMMY_HASH = await cls.hash_password_async(uuid.uuid4().hex)
+        await asyncio.to_thread(cls.verify_password, plain_password, _DUMMY_HASH)
+        return False
+
     # ===================================================================
     # Şifre Doğrulama Kuralları
     # ===================================================================
@@ -153,6 +181,7 @@ class AuthService:
         - Minimum 8 karakter
         - En az 1 büyük harf
         - En az 1 rakam
+        - En fazla 72 bayt (bcrypt sınırı)
 
         Args:
             password: Kontrol edilecek şifre.
@@ -168,6 +197,8 @@ class AuthService:
             errors.append("Şifre en az 1 büyük harf içermelidir.")
         if not re.search(r"\d", password):
             errors.append("Şifre en az 1 rakam içermelidir.")
+        if len(password.encode("utf-8")) > BCRYPT_MAX_BYTES:
+            errors.append(f"Şifre en fazla {BCRYPT_MAX_BYTES} bayt olabilir (Türkçe harfler 2 bayt sayılır).")
 
         if errors:
             raise HTTPException(
@@ -299,7 +330,6 @@ class AuthService:
 
             r = await _get_redis()
             await r.set(f"{TOKEN_BLACKLIST_PREFIX}{jti}", "1", ex=ttl)
-            await r.aclose()
 
             logger.info("Token blacklist'e eklendi: jti=%s ttl=%ds", jti, ttl)
 
@@ -328,7 +358,6 @@ class AuthService:
 
             r = await _get_redis()
             result = await r.get(f"{TOKEN_BLACKLIST_PREFIX}{jti}")
-            await r.aclose()
 
             return result is not None
 
@@ -360,7 +389,6 @@ class AuthService:
         try:
             r = await _get_redis()
             attempts_raw = await r.get(key)
-            await r.aclose()
 
             if attempts_raw is not None and int(attempts_raw) >= BRUTE_FORCE_MAX_ATTEMPTS:
                 raise HTTPException(
@@ -395,7 +423,6 @@ class AuthService:
             pipe.incr(key)
             pipe.expire(key, BRUTE_FORCE_LOCKOUT_MINUTES * 60)
             await pipe.execute()
-            await r.aclose()
         except Exception as exc:
             logger.warning("Brute force kayıt hatası: %s", exc)
 
@@ -412,7 +439,6 @@ class AuthService:
         try:
             r = await _get_redis()
             await r.delete(key)
-            await r.aclose()
         except Exception as exc:
             logger.warning("Brute force temizleme hatası: %s", exc)
 
@@ -513,7 +539,6 @@ class AuthService:
             pipe.incr(key)
             pipe.expire(key, 3600, nx=True)
             results = await pipe.execute()
-            await r.aclose()
             count = int(results[0])
         except Exception as exc:
             logger.warning("E-posta adres sınırı kontrol hatası (grace): %s", type(exc).__name__)

@@ -42,24 +42,28 @@ Eşikler elle seçilmedi, `backend/scripts/calibrate_diff.py` ile ölçüldü:
 
 | Taban | Konum | Piksel farkı p90 / p99 | Sansür skoru p90 / p99 |
 |---|---|---|---|
-| Esri + MapTiler | 40 sıradan konum, z16 ([veri](docs/calibration-z16.json)) | %80,1 / %87,6 | 15,5 / 20 |
-| Esri + MapTiler + IGN | 20 sıradan Fransız konumu ([veri](docs/calibration-z16-fransa.json)) | %88,8 / %99,0 | 1,5 / 19,1 |
+| Esri + MapTiler | 40 sıradan konum, z16 ([veri](docs/calibration-z16.json)) | %81,1 / %83,2 | 20 / 20 |
+| Esri + MapTiler + IGN | 20 sıradan Fransız konumu ([veri](docs/calibration-z16-fransa.json)) | %91,9 / %98,9 | 21 / 58,4 |
 
 Üç kaynakta ölçü "en farklı çift" olduğu için dağılım yukarı kayar; bu yüzden kaynak sayısına göre
 ayrı taban kullanılır. Kalibrasyondan önceki eşikler (%15 / %30) sıradan 40 konumun 39'unu
-işaretliyordu.
+ve 37'sini aşıyordu. Sağlayıcılar mozaiklerini yeniledikçe taban kayar; son ölçüm 2026-12-31.
 
 **Referans taraması** (`backend/scripts/seed_data.py`, [rapor](docs/reference-scan.json)): kamuya
 açık kaynaklarda adı geçen 20 askeri/nükleer tesis ve 7 sıradan kontrol konumu aynı motordan
-geçirildi. 3 tesis işaretlendi, kontrollerin hiçbiri işaretlenmedi:
+geçirildi. 2 tesis işaretlendi, kontrollerin hiçbiri işaretlenmedi:
 
 | Konum | Bulgu | Puan |
 |---|---|---|
-| Avord hava üssü (BA 702), Fransa | Görüntü farkı (MapTiler ↔ IGN, %99,8) | 88,9 |
-| Volkel hava üssü, Hollanda | Görüntü farkı (Esri ↔ MapTiler, %91,7) | 66,6 |
-| Île Longue, Fransa | Sansürlü alan (Esri bulanık, 2 kaynak keskin) | 53,1 |
+| Avord hava üssü (BA 702), Fransa | Görüntü farkı (MapTiler ↔ IGN, %99,8) | 89,6 |
+| Volkel hava üssü, Hollanda | Görüntü farkı (Esri ↔ MapTiler, %92,1) | 76,5 |
 
-Area 51, Pine Gap, Dimona gibi tesisler işaretlenmedi: bu kaynaklarda o konumlar gizlenmiyor ya da
+**Île Longue bu ölçümde işaretlenmiyor.** Gözle bakınca gizlendiği açık, motor da en bulanık kaynağı doğru
+buluyor (ham sansür skoru 55), ama üç kaynaklı sıradan konumların p99'u 58,4. Önceki rapordaki "3 tesis"
+sonucu, üç kaynaklı konumlara yanlışlıkla iki kaynaklı sansür tabanı uygulandığı için çıkıyordu. Yöntem
+yirmi tesisten ikisini yakalıyor: tarama tek başına bir dedektör değil, insan incelemesi için eleme aracıdır.
+
+Area 51, Pine Gap, Dimona gibi tesisler de işaretlenmedi: bu kaynaklarda o konumlar gizlenmiyor ya da
 fark sıradan konumların içinde kalıyor. Demo verisi yalnız bu taramadan gelir; elle yazılmış skor yoktur.
 
 ## Mimari

@@ -7,8 +7,8 @@ anomali kararını verir. Sonuçları veritabanına kaydeder.
 
 Pipeline sırası:
   1. Tüm sağlayıcılardan tile çek (TileFetcher)
-  2. OSM bina verisi çek (OSMCollector)
-  3. Uydu görüntüsü çek (SatelliteFetcher)
+  2. OSM bina verisi çek (OSMCollector; yalnız bina dedektörü tanımlıysa)
+  3. Bina tespiti için Esri karosu
   4. Pixel diff analizi (PixelDiffAnalyzer)
   5. Blur tespiti (BlurDetector)
   6. Geospatial join (GeospatialAnalyzer)
@@ -23,16 +23,18 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
 from app.config import settings
 from app.db.session import AsyncSessionLocal
 from app.models.enums import AnomalyCategory, AnomalyStatus
-from app.services.analyzers.blur_detector import CENSORSHIP_BASELINE_P90, censorship_to_score, tr_decimal
+from app.services.analyzers.blur_detector import censorship_baseline, censorship_to_score, tr_decimal
 from app.services.analyzers.pixel_diff import diff_baseline, diff_to_score
+from app.services.community import final_confidence
 from app.services.tile_fetcher import provider_name
+from app.utils.metrics import anomaly_detections_total
 
 logger = logging.getLogger(__name__)
 
@@ -591,7 +593,7 @@ class AnomalyEngine:
                     blur_map = detector.detect_regional_blur(blurred_img)
                     visualizer = BlurVisualizer()
                     heatmap = visualizer.create_blur_heatmap(
-                        blurred_img, blur_map, save=True
+                        blurred_img, blur_map, save=False
                     )
 
             logger.info(
@@ -743,8 +745,10 @@ class AnomalyEngine:
         # --- Blur censorship score ---
         if blur_result:
             breakdown.raw_censorship = blur_result.get("censorship_score", 0.0)
-            breakdown.blur_censorship_score = censorship_to_score(breakdown.raw_censorship)
-            breakdown.raw_censorship_p90 = CENSORSHIP_BASELINE_P90
+            breakdown.blur_censorship_score = censorship_to_score(
+                breakdown.raw_censorship, provider_count
+            )
+            breakdown.raw_censorship_p90 = censorship_baseline(provider_count)[0]
 
         # --- Geospatial mismatch score ---
         if geospatial_result:
@@ -865,8 +869,9 @@ class AnomalyEngine:
                         description=(
                             f"{provider_name(most_blurred)} karosu {provider_name(sharpest)} "
                             f"karosuna göre belirgin "
-                            f"biçimde daha bulanık (ham skor {censorship_score:.0f}; "
-                            f"sıradan konumlarda en fazla 20). Kasıtlı bulanıklaştırma, "
+                            f"biçimde daha bulanık (ham skor {tr_decimal(censorship_score)}; "
+                            f"sıradan konumların %99'unda en çok "
+                            f"{tr_decimal(censorship_baseline(len(provider_tiles))[1])}). Kasıtlı bulanıklaştırma, "
                             f"düşük çözünürlüklü mozaik ya da bulut olabilir; insan "
                             f"doğrulaması gerekir."
                         ),
@@ -1085,108 +1090,144 @@ class AnomalyEngine:
         Returns:
             Basariyla kaydedilen anomali sayisi.
         """
-        from app.models.anomaly import Anomaly
-        from app.models.anomaly_image import AnomalyImage
-
         saved = 0
         self.saved_ids = []
+        written: List[str] = []    # bu işlemde diske yazılan karolar
+        replaced: List[str] = []   # yerine yenisi konan eski karolar
+        counted: List[Tuple[str, float]] = []
+        failures: List[Exception] = []
 
         try:
             async with AsyncSessionLocal() as session:
                 for candidate in candidates:
+                    # Her aday kendi kayıt noktasında yazılır: biri düşerse diğerleri kalır.
+                    row_written: List[str] = []
+                    row_replaced: List[str] = []
                     try:
-                        existing = await self._find_existing(session, candidate)
-                        if existing is not None:
-                            await self._refresh_existing(session, existing, candidate, zoom)
-                            candidate.record_id = str(existing.id)
-                            saved += 1
-                            if not (existing.meta_data or {}).get("history"):
-                                self.saved_ids.append(str(existing.id))
-                            continue
-
-                        # Anomaly kaydı olustur
-                        anomaly_id = uuid.uuid4()
-
-                        anomaly = Anomaly(
-                            id=anomaly_id,
-                            lat=candidate.lat,
-                            lng=candidate.lng,
-                            geom=f"SRID=4326;POINT({candidate.lng} {candidate.lat})",
-                            category=candidate.category,
-                            confidence_score=candidate.confidence_score,
-                            title=candidate.title,
-                            description=candidate.description,
-                            status=AnomalyStatus.PENDING.value,
-                            source_providers=candidate.source_providers,
-                            detection_methods=candidate.detection_methods,
-                            meta_data={
-                                **candidate.meta_data,
-                                "score_breakdown": candidate.score_breakdown.to_dict(),
-                            },
-                        )
-                        session.add(anomaly)
-
-                        # Saglayici gorsellerini kaydet
-                        for provider_name, img in candidate.provider_images.items():
-                            try:
-                                image_url = await self._save_provider_image(
-                                    img, provider_name,
-                                    candidate.lat, candidate.lng,
+                        async with session.begin_nested():
+                            existing = await self._find_existing(session, candidate)
+                            if existing is not None:
+                                await self._refresh_existing(
+                                    session, existing, candidate, zoom, row_written, row_replaced
                                 )
-
-                                anomaly_image = AnomalyImage(
-                                    id=uuid.uuid4(),
-                                    anomaly_id=anomaly_id,
-                                    provider=provider_name,
-                                    image_url=image_url,
-                                    captured_at=datetime.now(timezone.utc),
-                                    zoom_level=zoom,
-                                    is_blurred=(
-                                        provider_name == candidate.meta_data.get(
-                                            "most_blurred_provider"
-                                        )
-                                    ),
-                                )
-                                session.add(anomaly_image)
-
-                            except Exception as img_exc:
-                                logger.warning(
-                                    "Gorsel kaydi basarisiz (%s): %s",
-                                    provider_name, img_exc,
-                                )
-
-                        candidate.record_id = str(anomaly_id)
-                        saved += 1
-                        self.saved_ids.append(str(anomaly_id))
-                        logger.info(
-                            "Anomali kaydedildi: %s @ (%.4f, %.4f) "
-                            "score=%.1f",
-                            candidate.category,
-                            candidate.lat, candidate.lng,
-                            candidate.confidence_score,
-                        )
-
+                                record_id = str(existing.id)
+                                needs_history = not (existing.meta_data or {}).get("history")
+                            else:
+                                record_id = await self._insert_new(session, candidate, zoom, row_written)
+                                needs_history = True
                     except Exception as row_exc:
-                        logger.error(
-                            "Anomali kaydi hatasi: %s", row_exc
-                        )
+                        logger.error("Anomali kaydi hatasi: %s", row_exc)
+                        self._delete_media(row_written)
+                        failures.append(row_exc)
+                        continue
+
+                    written += row_written
+                    replaced += row_replaced
+                    candidate.record_id = record_id
+                    saved += 1
+                    if existing is None:
+                        counted.append((candidate.category, candidate.confidence_score))
+                    if needs_history:
+                        self.saved_ids.append(record_id)
 
                 await session.commit()
+        except Exception:
+            # İşlem geri alındı: hiçbir kayıt yok. Yutulursa tarama "tamamlandı" görünür, bulgu kaybolurdu.
+            self._delete_media(written)
+            self.saved_ids = []
+            for candidate in candidates:
+                candidate.record_id = None
+            raise
 
-        except Exception as db_exc:
-            logger.error("Veritabani yazma hatasi: %s", db_exc)
+        # Eski dosyalar ancak yeni kayıt kesinleşince silinir.
+        self._delete_media(replaced)
+        for category, score in counted:
+            severity = "high" if score >= 85.0 else "medium"
+            anomaly_detections_total.labels(category=category, severity=severity).inc()
 
-        logger.info(
-            "Veritabani kaydi tamamlandi: %d/%d basarili",
-            saved, len(candidates),
-        )
-
+        logger.info("Veritabani kaydi tamamlandi: %d/%d basarili", saved, len(candidates))
+        if failures:
+            raise RuntimeError(f"{len(failures)} bulgu veritabanına yazılamadı") from failures[0]
         return saved
+
+    async def _insert_new(
+        self, session: Any, candidate: AnomalyCandidate, zoom: int, written: List[str]
+    ) -> str:
+        """Yeni bulgu ve kanıt karolarını ekler; kimliğini döndürür."""
+        from app.models.anomaly import Anomaly
+
+        anomaly_id = uuid.uuid4()
+        session.add(
+            Anomaly(
+                id=anomaly_id,
+                lat=candidate.lat,
+                lng=candidate.lng,
+                geom=f"SRID=4326;POINT({candidate.lng} {candidate.lat})",
+                category=candidate.category,
+                confidence_score=candidate.confidence_score,
+                title=candidate.title,
+                description=candidate.description,
+                status=AnomalyStatus.PENDING.value,
+                source_providers=candidate.source_providers,
+                detection_methods=candidate.detection_methods,
+                meta_data={
+                    **candidate.meta_data,
+                    "score_breakdown": candidate.score_breakdown.to_dict(),
+                    # Topluluk oyu bu tabanın üstüne eklenir (services/community.py).
+                    "base_confidence": round(candidate.confidence_score, 2),
+                },
+            )
+        )
+        await session.flush()
+        await self._add_images(session, anomaly_id, candidate, zoom, written)
+        await session.flush()
+        logger.info(
+            "Anomali kaydedildi: %s @ (%.4f, %.4f) score=%.1f",
+            candidate.category, candidate.lat, candidate.lng, candidate.confidence_score,
+        )
+        return str(anomaly_id)
+
+    async def _add_images(
+        self, session: Any, anomaly_id: Any, candidate: AnomalyCandidate, zoom: int, written: List[str]
+    ) -> None:
+        """Kanıt karolarını diske ve tabloya yazar. ``captured_at`` indirme zamanıdır; çekim tarihi kaynaklardan gelmez."""
+        from app.models.anomaly_image import AnomalyImage
+        from app.services.tile_fetcher import lat_lng_to_tile
+
+        x, y, z = lat_lng_to_tile(candidate.lat, candidate.lng, zoom)
+        for provider, img in candidate.provider_images.items():
+            image_url = await self._save_provider_image(img, provider, candidate.lat, candidate.lng)
+            written.append(image_url)
+            session.add(
+                AnomalyImage(
+                    id=uuid.uuid4(),
+                    anomaly_id=anomaly_id,
+                    provider=provider,
+                    image_url=image_url,
+                    captured_at=datetime.now(timezone.utc),
+                    zoom_level=zoom,
+                    tile_x=x,
+                    tile_y=y,
+                    tile_z=z,
+                    is_blurred=(provider == candidate.meta_data.get("most_blurred_provider")),
+                )
+            )
+
+    @staticmethod
+    def _delete_media(urls: List[str]) -> None:
+        """``/media/anomaly_images/…`` adreslerinin dosyalarını siler; silinemeyeni bakım görevi toplar."""
+        from pathlib import Path
+
+        root = Path(settings.STORAGE_ROOT) / "anomaly_images"
+        for url in urls:
+            try:
+                (root / Path(url).name).unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Karo dosyasi silinemedi (%s): %s", url, exc)
 
     @staticmethod
     async def _find_existing(session: Any, candidate: AnomalyCandidate) -> Optional[Any]:
         """Aynı kategoride DEDUP_RADIUS_M içindeki reddedilmemiş kaydı döndürür."""
-        from geoalchemy2 import Geography
         from sqlalchemy import func, select
 
         from app.models.anomaly import Anomaly
@@ -1197,23 +1238,33 @@ class AnomalyEngine:
             .where(
                 Anomaly.category == candidate.category,
                 Anomaly.status != AnomalyStatus.REJECTED.value,
-                func.ST_DWithin(Anomaly.geom.cast(Geography), point, DEDUP_RADIUS_M),
+                func.ST_DWithin(func.geography(Anomaly.geom), point, DEDUP_RADIUS_M),
             )
             .order_by(Anomaly.detected_at.asc())
             .limit(1)
+            # Aynı anda gelen oy ya da ikinci tarama beklesin: ikisi de meta_data'yı yazar.
+            .with_for_update()
         )
         return (await session.execute(stmt)).scalar_one_or_none()
 
     async def _refresh_existing(
-        self, session: Any, existing: Any, candidate: AnomalyCandidate, zoom: int
+        self,
+        session: Any,
+        existing: Any,
+        candidate: AnomalyCandidate,
+        zoom: int,
+        written: List[str],
+        replaced: List[str],
     ) -> None:
         """Var olan bulguyu son ölçümle günceller; doğrulama durumu ve oylar korunur."""
-        from sqlalchemy import delete
+        from sqlalchemy import delete, select
 
         from app.models.anomaly_image import AnomalyImage
 
         previous = dict(existing.meta_data or {})
-        existing.confidence_score = candidate.confidence_score
+        base = round(candidate.confidence_score, 2)
+        # Taban yeni ölçümdür; topluluğun katkısı korunur.
+        existing.confidence_score = final_confidence(base, float(previous.get("community_score") or 0.0))
         existing.title = candidate.title
         existing.description = candidate.description
         existing.source_providers = candidate.source_providers
@@ -1222,26 +1273,18 @@ class AnomalyEngine:
             **previous,
             **candidate.meta_data,
             "score_breakdown": candidate.score_breakdown.to_dict(),
+            "base_confidence": base,
             "scan_count": int(previous.get("scan_count", 1)) + 1,
             "last_scanned_at": datetime.now(timezone.utc).isoformat(),
         }
         existing.updated_at = datetime.now(timezone.utc)
 
         # Kanıt karoları son ölçümün karolarıyla değiştirilir.
+        old = await session.execute(select(AnomalyImage.image_url).where(AnomalyImage.anomaly_id == existing.id))
+        replaced.extend(old.scalars().all())
         await session.execute(delete(AnomalyImage).where(AnomalyImage.anomaly_id == existing.id))
-        for provider_name_, img in candidate.provider_images.items():
-            image_url = await self._save_provider_image(img, provider_name_, candidate.lat, candidate.lng)
-            session.add(
-                AnomalyImage(
-                    id=uuid.uuid4(),
-                    anomaly_id=existing.id,
-                    provider=provider_name_,
-                    image_url=image_url,
-                    captured_at=datetime.now(timezone.utc),
-                    zoom_level=zoom,
-                    is_blurred=(provider_name_ == candidate.meta_data.get("most_blurred_provider")),
-                )
-            )
+        await self._add_images(session, existing.id, candidate, zoom, written)
+        await session.flush()
         logger.info(
             "Var olan anomali guncellendi: %s @ (%.4f, %.4f) score=%.1f",
             candidate.category, candidate.lat, candidate.lng, candidate.confidence_score,

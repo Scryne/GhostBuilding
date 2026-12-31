@@ -6,7 +6,8 @@ Her endpoint grubu için farklı limit kuralları uygular:
 - /api/v1/auth/login: IP başına dakikada 5 istek
 - /api/v1/auth/forgot-password, /resend-verification: IP başına saatte 5 istek
 - /api/v1/auth/reset-password: IP başına saatte 10 istek
-- /api/v1/ genel: IP başına dakikada 60 istek
+- karo karşılaştırma ve Nominatim uçları: üçüncü taraf kotası harcar, kendi dar sınırları
+- /api/v1/ okuma: IP başına dakikada 240, yazma: 60 istek
 
 Limit aşılınca HTTP 429 Too Many Requests + Retry-After header döner.
 
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Optional
 
@@ -29,6 +31,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.types import ASGIApp
 
 from app.config import settings
+from app.utils.redis_client import get_shared_redis
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +113,35 @@ RATE_LIMIT_RULES: list[tuple[str, str, RateLimitRule]] = [
             key_prefix="rl:reset",
         ),
     ),
+    # Üçüncü tarafa istek atan okuma uçları. Karo karşılaştırma projenin MapTiler kotasından yer;
+    # Nominatim saniyede en çok bir istek ister. Genel okuma sınırı (240/dk) ikisi için de fazladır.
+    (
+        "/api/v1/anomalies/tiles/compare",
+        READ_METHODS,
+        RateLimitRule(
+            max_requests=settings.RATE_LIMIT_TILE_COMPARE_PER_MINUTE,
+            window_seconds=60,
+            key_prefix="rl:tiles",
+        ),
+    ),
+    (
+        "/api/v1/maps/search",
+        READ_METHODS,
+        RateLimitRule(
+            max_requests=settings.RATE_LIMIT_GEOCODE_PER_MINUTE,
+            window_seconds=60,
+            key_prefix="rl:geo",
+        ),
+    ),
+    (
+        "/api/v1/maps/reverse-geocode",
+        READ_METHODS,
+        RateLimitRule(
+            max_requests=settings.RATE_LIMIT_GEOCODE_PER_MINUTE,
+            window_seconds=60,
+            key_prefix="rl:geo",
+        ),
+    ),
     # Okuma sınıfı: harita, bulgu listesi/detayı, istatistik, karo vekili. Gezinmeyi kesmesin.
     (
         "/api/v1/",
@@ -133,7 +165,15 @@ RATE_LIMIT_RULES: list[tuple[str, str, RateLimitRule]] = [
 ]
 
 # Sağlık kontrolü gibi rate limit dışı yollar
-EXEMPT_PATHS = {"/api/v1/health", "/docs", "/redoc", "/openapi.json", "/"}
+EXEMPT_PATHS = {
+    "/api/v1/health",
+    "/api/v1/health/liveness",
+    "/api/v1/health/readiness",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/",
+}
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -142,9 +182,9 @@ EXEMPT_PATHS = {"/api/v1/health", "/docs", "/redoc", "/openapi.json", "/"}
 
 
 async def _get_redis() -> Optional[aioredis.Redis]:
-    """Rate limiter için async Redis client döndürür."""
+    """Rate limiter için paylaşılan Redis client'ı döndürür."""
     try:
-        return aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+        return get_shared_redis()
     except Exception as exc:
         logger.warning("Rate limiter Redis bağlantı hatası: %s", exc)
         return None
@@ -154,13 +194,16 @@ def _resolve_client_ip(request: Request) -> str:
     """
     İstemcinin gerçek IP adresini çözer.
 
-    Proxy arkasında çalışırken X-Forwarded-For header'ından alır,
-    yoksa doğrudan client IP kullanır.
+    ``X-Forwarded-For`` istemcinin de yazabildiği bir başlıktır; ona yalnız önde bizim vekilimiz
+    varsa (``TRUSTED_PROXY_COUNT``) güvenilir. Her vekil bağlandığı adresi SONA ekler, bu yüzden
+    gerçek istemci sondan sayılır. Eskiden ilk değer koşulsuz alınıyordu: her istekte başka bir
+    sahte adres yazan biri bütün sınırları (giriş denemesi dahil) aşabiliyordu.
     """
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        # İlk IP gerçek istemci IP'sidir
-        return forwarded_for.split(",")[0].strip()
+    hops = settings.TRUSTED_PROXY_COUNT
+    if hops > 0:
+        chain = [part.strip() for part in request.headers.get("X-Forwarded-For", "").split(",") if part.strip()]
+        if chain:
+            return chain[-min(hops, len(chain))]
     return request.client.host if request.client else "unknown"
 
 
@@ -196,6 +239,8 @@ async def check_rate_limit(
         now = time.time()
         window_start = now - rule.window_seconds
         key = f"{rule.key_prefix}:{client_ip}"
+        # Aynı saat vuruşuna düşen iki istek tek üyeye inip sayılmamazlık etmesin.
+        member = f"{now}:{uuid.uuid4().hex}"
 
         pipe = r.pipeline()
         # 1. Pencere dışı girişleri temizle
@@ -203,7 +248,7 @@ async def check_rate_limit(
         # 2. Mevcut istek sayısını al
         pipe.zcard(key)
         # 3. Bu isteği ekle (score = timestamp, member = unique)
-        pipe.zadd(key, {f"{now}": now})
+        pipe.zadd(key, {member: now})
         # 4. Key'in TTL'ini pencere süresiyle güncelle
         pipe.expire(key, rule.window_seconds)
         results = await pipe.execute()
@@ -212,7 +257,7 @@ async def check_rate_limit(
 
         if current_count >= rule.max_requests:
             # Limiti aşmış — eklenen member'ı geri al
-            await r.zrem(key, f"{now}")
+            await r.zrem(key, member)
 
             # Retry-After: en eski girişin pencere dışına çıkma süresi
             oldest = await r.zrange(key, 0, 0, withscores=True)
@@ -221,19 +266,13 @@ async def check_rate_limit(
                 oldest_ts = oldest[0][1]
                 retry_after = max(int(oldest_ts + rule.window_seconds - now), 1)
 
-            await r.aclose()
             return False, 0, rule.max_requests, retry_after
 
         remaining = max(rule.max_requests - current_count - 1, 0)
-        await r.aclose()
         return True, remaining, rule.max_requests, 0
 
     except Exception as exc:
         logger.warning("Rate limit kontrolü hatası (grace): %s", exc)
-        try:
-            await r.aclose()
-        except Exception:
-            pass
         return True, rule.max_requests, rule.max_requests, 0
 
 

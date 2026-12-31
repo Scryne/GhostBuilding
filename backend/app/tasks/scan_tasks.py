@@ -1,62 +1,36 @@
 """
-scan_tasks.py — Koordinat tarama ve bölge analiz görevleri.
+scan_tasks.py — Koordinat tarama, bölge taraması ve bulgu kanıtı görevleri.
 
-Tek bir koordinatı veya geniş bir bölgeyi grid halinde tarar.
-Her tarama adımında:
-  1. Harita tile'ları indirilir (tüm sağlayıcılardan)
-  2. OSM bina verileri çekilir
-  3. Uydu görüntüsü alınır
-  4. Analiz motoru çağrılır (henüz implemente edilecek)
-  5. Sonuçlar veritabanına yazılır
-
-İlerleme Redis üzerinden anlık olarak takip edilir.
+``scan_coordinate`` işi ``AnomalyEngine``'e verir (karolar → analiz → veritabanı), ilerlemeyi
+Redis'e (``scan:progress:{task_id}``) ve sonucu ScanJob kaydına yazar.
 """
 
 from __future__ import annotations
 
-import asyncio
+import json
 import math
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
 from celery import chord, group
 from celery.utils.log import get_task_logger
 
+from app.tasks.async_bridge import run_async as _run_async
 from app.tasks.celery_app import celery_app
 from app.config import settings
 
 logger = get_task_logger(__name__)
 
 # ---------------------------------------------------------------------------
-# Yardımcı: async → sync köprüsü
-# ---------------------------------------------------------------------------
-
-
-def _run_async(coro):
-    """
-    Celery worker'da async fonksiyonları çalıştırmak için event loop oluşturur.
-
-    Celery sync çalıştığı için, async servislerimizi bu köprü ile çağırırız.
-    """
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_closed():
-            raise RuntimeError("Loop closed")
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-
-    return loop.run_until_complete(coro)
-
-
-# ---------------------------------------------------------------------------
 # Yardımcı: Redis ilerleme takibi
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=1)
 def _get_sync_redis():
-    """Senkron Redis client döndürür (Celery worker için)."""
+    """Senkron Redis istemcisi (süreç başına bir tane; her ilerleme yazımı yeni bağlantı açmasın)."""
     import redis
 
     return redis.from_url(settings.REDIS_URL, decode_responses=True)
@@ -81,9 +55,6 @@ def _update_progress(
         step: Mevcut adım açıklaması.
         extra: Ek metadata.
     """
-    import json
-
-    r = _get_sync_redis()
     data = {
         "task_id": task_id,
         "percent": percent,
@@ -93,11 +64,14 @@ def _update_progress(
     if extra:
         data["extra"] = extra
 
-    r.set(
-        f"scan:progress:{task_id}",
-        json.dumps(data, ensure_ascii=False),
-        ex=3600,
-    )
+    try:
+        _get_sync_redis().set(
+            f"scan:progress:{task_id}",
+            json.dumps(data, ensure_ascii=False),
+            ex=3600,
+        )
+    except Exception as exc:  # ilerleme göstergesi yazılamadı diye tarama düşmez
+        logger.warning("[%s] İlerleme yazılamadı: %s", task_id, exc)
     logger.info("[%s] İlerleme: %d%% — %s", task_id, percent, step)
 
 
@@ -168,6 +142,21 @@ def _update_scan_job_status(
 # ---------------------------------------------------------------------------
 
 
+# Yeniden denemeler 10, 20 ve 30 sn sonra: kullanıcı ekranda bekliyor.
+SCAN_RETRY_BASE_S = 10
+
+
+class NotEnoughSources(RuntimeError):
+    """Karşılaştırma için en az iki uydu kaynağından karo gerekir."""
+
+
+def _failure_message(exc: Exception) -> str:
+    """Kullanıcıya gösterilecek hata; ayrıntı yalnız log'dadır."""
+    if isinstance(exc, NotEnoughSources):
+        return "Bu konumda karşılaştırma için en az iki uydu kaynağından görüntü gerekiyor, ama gelmedi."
+    return "Tarama tamamlanamadı. Lütfen biraz sonra yeniden deneyin."
+
+
 @celery_app.task(
     bind=True,
     name="app.tasks.scan_tasks.scan_coordinate",
@@ -183,6 +172,7 @@ def scan_coordinate(
     zoom: int = 15,
     radius_km: float = 1.0,
     scan_job_id: Optional[str] = None,
+    batch_member: bool = False,
 ) -> Dict[str, Any]:
     """
     Tek bir koordinatı tarar: AnomalyEngine (karolar → OSM → analiz → DB).
@@ -195,6 +185,8 @@ def scan_coordinate(
         zoom: Tile zoom seviyesi (varsayılan 15).
         radius_km: Tarama yarıçapı (km).
         scan_job_id: İlişkili ScanJob UUID (opsiyonel).
+        batch_member: Bölge taramasının parçası. Son denemede de düşerse istisna yerine ``errors``
+            döner: tek noktanın hatası bütün bölgenin toplanmasını engellemesin.
 
     Returns:
         Tarama sonuç sözlüğü:
@@ -265,7 +257,7 @@ def scan_coordinate(
             anomalies=[c.to_dict() for c in candidates],
         )
         if result["tile_count"] < 2:
-            raise RuntimeError(
+            raise NotEnoughSources(
                 f"Karşılaştırma için en az iki uydu kaynağı gerekli "
                 f"(gelen: {result['providers'] or 'yok'})"
             )
@@ -314,16 +306,21 @@ def scan_coordinate(
         return result
 
     except Exception as exc:
+        attempt, limit = self.request.retries, self.max_retries
+        if attempt < limit:
+            logger.warning("[%s] Tarama hatası (deneme %d/%d): %s", task_id, attempt + 1, limit + 1, exc)
+            # İş hâlâ sürüyor: durum RUNNING kalır. Eskiden ilk hatada "başarısız" yazılıyor, sonra
+            # görev yeniden denenip başarıyla bitebiliyordu.
+            _update_progress(task_id, 5, f"Kaynaklara ulaşılamadı, yeniden denenecek ({attempt + 2}/{limit + 1})")
+            raise self.retry(exc=exc, countdown=SCAN_RETRY_BASE_S * (attempt + 1)) from exc
+
         logger.error("[%s] Tarama başarısız: %s", task_id, exc)
-
-        # ScanJob'u FAILED olarak işaretle
         if scan_job_id:
-            _update_scan_job_status(scan_job_id, "FAILED")
-
-        _update_progress(task_id, -1, f"HATA: {str(exc)}")
-
-        # Retry
-        raise self.retry(exc=exc, countdown=30 * (self.request.retries + 1))
+            _update_scan_job_status(scan_job_id, "FAILED", completed_at=datetime.now(timezone.utc))
+        _update_progress(task_id, -1, _failure_message(exc))
+        if batch_member:
+            return {**result, "errors": [_failure_message(exc)]}
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -456,6 +453,7 @@ def batch_scan_region(
                 zoom=zoom,
                 radius_km=cell_radius_km,
                 scan_job_id=None,  # Alt görevler kendi job'larını oluşturmasın
+                batch_member=True,
             )
             for point in grid_points
         )
@@ -464,7 +462,7 @@ def batch_scan_region(
         callback = _aggregate_batch_results.s(
             scan_job_id=scan_job_id,
             batch_task_id=task_id,
-        )
+        ).on_error(_mark_batch_failed.s(scan_job_id=scan_job_id, batch_task_id=task_id))
 
         # chord ile çalıştır: paralel scan → aggregate
         pipeline = chord(scan_tasks)(callback)
@@ -494,12 +492,26 @@ def batch_scan_region(
         return result
 
     except Exception as exc:
+        if self.request.retries < self.max_retries:
+            logger.warning("[%s] Bölge taraması dağıtılamadı, yeniden denenecek: %s", task_id, exc)
+            raise self.retry(exc=exc, countdown=60) from exc
+
         logger.error("[%s] Bölge taraması başarısız: %s", task_id, exc)
-
         if scan_job_id:
-            _update_scan_job_status(scan_job_id, "FAILED")
+            _update_scan_job_status(scan_job_id, "FAILED", completed_at=datetime.now(timezone.utc))
+        _update_progress(task_id, -1, _failure_message(exc))
+        raise
 
-        raise self.retry(exc=exc, countdown=60)
+
+@celery_app.task(name="app.tasks.scan_tasks._mark_batch_failed")
+def _mark_batch_failed(
+    *_: Any, scan_job_id: Optional[str] = None, batch_task_id: Optional[str] = None
+) -> None:
+    """Toplama adımı hiç çalışamazsa (alt görev zaman aşımı, işçi kaybı) iş RUNNING'de asılı kalmasın."""
+    if scan_job_id:
+        _update_scan_job_status(scan_job_id, "FAILED", completed_at=datetime.now(timezone.utc))
+    if batch_task_id:
+        _update_progress(batch_task_id, -1, "Bölge taraması tamamlanamadı. Lütfen yeniden deneyin.")
 
 
 @celery_app.task(
@@ -533,6 +545,9 @@ def _aggregate_batch_results(
         if r and r.get("errors"):
             errors.extend(r["errors"])
 
+    # Hiçbir nokta taranamadıysa "0 bulgu" demek yanlış olur: iş başarısızdır.
+    all_failed = bool(results) and len(errors) >= len(results)
+
     aggregate = {
         "batch_task_id": batch_task_id,
         "scan_count": len(results),
@@ -546,7 +561,7 @@ def _aggregate_batch_results(
     if scan_job_id:
         _update_scan_job_status(
             scan_job_id,
-            "COMPLETED",
+            "FAILED" if all_failed else "COMPLETED",
             anomaly_count=total_anomalies,
             completed_at=datetime.now(timezone.utc),
         )
@@ -554,8 +569,8 @@ def _aggregate_batch_results(
     if batch_task_id:
         _update_progress(
             batch_task_id,
-            100,
-            "Bölge taraması tamamlandı",
+            -1 if all_failed else 100,
+            errors[0] if all_failed else "Bölge taraması tamamlandı",
             extra=aggregate,
         )
 
@@ -575,11 +590,12 @@ def _aggregate_batch_results(
 
 
 @celery_app.task(
+    bind=True,
     name="app.tasks.scan_tasks.scan_high_priority_regions",
     max_retries=2,
     default_retry_delay=120,
 )
-def scan_high_priority_regions() -> Dict[str, Any]:
+def scan_high_priority_regions(self) -> Dict[str, Any]:
     """
     Yüksek öncelikli bölgeleri periyodik olarak tarar.
 
@@ -589,8 +605,8 @@ def scan_high_priority_regions() -> Dict[str, Any]:
 
     Returns:
         Sonuç sözlüğü:
-        - regions_scanned: Taranan bölge sayısı
-        - new_anomalies: Yeni tespit edilen anomali sayısı
+        - regions_scanned: Kuyruğa atılan konum sayısı
+        - status: "DISPATCHED" ya da "EMPTY" (sonuçlar alt görevlerde yazılır)
     """
     logger.info("Yüksek öncelikli bölge taraması başlıyor")
 
@@ -618,7 +634,7 @@ def scan_high_priority_regions() -> Dict[str, Any]:
 
         if not rows:
             logger.info("Taranacak yüksek öncelikli bölge bulunamadı")
-            return {"regions_scanned": 0, "new_anomalies": 0}
+            return {"regions_scanned": 0, "status": "EMPTY"}
 
         # Her bölge için scan başlat
         dispatched = 0
@@ -643,7 +659,8 @@ def scan_high_priority_regions() -> Dict[str, Any]:
 
     except Exception as exc:
         logger.error("Yüksek öncelikli tarama hatası: %s", exc)
-        return {"error": str(exc)}
+        # Hata sözlüğü dönmek görevi "başarılı" gösterirdi: yeniden dene, olmazsa düş.
+        raise self.retry(exc=exc) from exc
 
     finally:
         engine.dispose()

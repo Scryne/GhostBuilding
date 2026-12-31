@@ -7,17 +7,24 @@ endpoint'lerini sağlar.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
 import logging
-from typing import List, Optional
+import time
+from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, ConfigDict
-from sqlalchemy import func, select, text
+from sqlalchemy import Numeric, case, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.session import get_db
 from app.models.anomaly import Anomaly
+from app.models.enums import AnomalyStatus
+from app.utils.redis_client import get_shared_redis
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +89,75 @@ class RegionStatsResponse(BaseModel):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Nominatim istemcisi
+# ═══════════════════════════════════════════════════════════════════════════
+
+NOMINATIM_BASE = "https://nominatim.openstreetmap.org"
+NOMINATIM_CACHE_SECONDS = 7 * 24 * 3600
+# Kullanım koşulu: uygulama başına saniyede en çok bir istek (operations.osmfoundation.org).
+NOMINATIM_MIN_INTERVAL_MS = 1100
+NOMINATIM_MAX_WAIT_S = 5.0
+
+
+def _geocode_error(status_code: int = status.HTTP_502_BAD_GATEWAY) -> HTTPException:
+    busy = status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    return HTTPException(
+        status_code=status_code,
+        detail=(
+            "Yer arama servisi şu an yoğun. Birkaç saniye sonra yeniden deneyin."
+            if busy
+            else "Yer arama servisi yanıt vermedi. Biraz sonra yeniden deneyin."
+        ),
+    )
+
+
+async def _nominatim_slot(redis: Any) -> None:
+    """Bütün API süreçleri için ortak saniyede-bir sırası (Redis'te süreli kilit)."""
+    deadline = time.monotonic() + NOMINATIM_MAX_WAIT_S
+    while not await redis.set("nominatim:slot", "1", px=NOMINATIM_MIN_INTERVAL_MS, nx=True):
+        if time.monotonic() >= deadline:
+            raise _geocode_error(status.HTTP_503_SERVICE_UNAVAILABLE)
+        await asyncio.sleep(0.15)
+
+
+async def _nominatim(path: str, params: Dict[str, str]) -> Any:
+    """Önbellekli, sıraya giren Nominatim isteği; hata metni kullanıcıya sızmaz."""
+    digest = hashlib.sha256(json.dumps([path, params], sort_keys=True).encode()).hexdigest()
+    key = f"nominatim:{digest}"
+    redis = get_shared_redis()
+    try:
+        cached = await redis.get(key)
+        if cached:
+            return json.loads(cached)
+        await _nominatim_slot(redis)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Redis yoksa ortak sıra da yoktur; koşulu çiğnememek için istek atılmaz.
+        logger.warning("Nominatim sırası alınamadı: %s", exc)
+        raise _geocode_error(status.HTTP_503_SERVICE_UNAVAILABLE) from exc
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{NOMINATIM_BASE}/{path}",
+                params=params,
+                headers={"User-Agent": settings.HTTP_USER_AGENT},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Nominatim hatası (%s): %s", path, exc)
+        raise _geocode_error() from exc
+
+    try:
+        await redis.set(key, json.dumps(data), ex=NOMINATIM_CACHE_SECONDS)
+    except Exception as exc:
+        logger.warning("Nominatim önbelleği yazılamadı: %s", exc)
+    return data
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -108,51 +184,32 @@ async def reverse_geocode(
     lng: float = Query(..., description="Boylam", ge=-180.0, le=180.0),
 ) -> ReverseGeocodeResponse:
     """
-    Nominatim API ile koordinattan adres bilgisi alır.
-    Rate limit: 1 req/sec (Nominatim usage policy'ye uygun).
+    Nominatim API ile koordinattan adres bilgisi alır (yanıt önbelleklenir).
     """
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                "https://nominatim.openstreetmap.org/reverse",
-                params={
-                    "lat": lat,
-                    "lon": lng,
-                    "format": "json",
-                    "addressdetails": 1,
-                    "accept-language": "en",
-                },
-                headers={
-                    "User-Agent": "GhostBuilding/1.0 (https://ghostbuilding.dev)",
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json()
-
-        address = data.get("address", {})
-
-        return ReverseGeocodeResponse(
-            lat=lat,
-            lng=lng,
-            display_name=data.get("display_name"),
-            country=address.get("country"),
-            country_code=address.get("country_code"),
-            city=address.get("city") or address.get("town") or address.get("village"),
-            state=address.get("state"),
-        )
-
-    except httpx.HTTPStatusError as exc:
-        logger.warning("Nominatim HTTP hatası: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Geocoding servisi yanıt vermedi.",
-        )
-    except Exception as exc:
-        logger.error("Reverse geocode hatası: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Geocoding hatası: {str(exc)}",
-        )
+    # ~11 m'ye yuvarlanır: aynı yer için yinelenen istek önbellekten döner.
+    data = await _nominatim(
+        "reverse",
+        {
+            "lat": f"{lat:.4f}",
+            "lon": f"{lng:.4f}",
+            "format": "json",
+            "addressdetails": "1",
+            "accept-language": "tr",
+        },
+    )
+    if not isinstance(data, dict):
+        raise _geocode_error()
+    address = data.get("address") or {}
+    # Açık denizde Nominatim 200 ile {"error": …} döner: adres yoktur, hata değildir.
+    return ReverseGeocodeResponse(
+        lat=lat,
+        lng=lng,
+        display_name=data.get("display_name"),
+        country=address.get("country"),
+        country_code=address.get("country_code"),
+        city=address.get("city") or address.get("town") or address.get("village"),
+        state=address.get("state"),
+    )
 
 
 @router.get(
@@ -167,42 +224,39 @@ async def geo_search(
     limit: int = Query(5, description="Maksimum sonuç sayısı", ge=1, le=10),
 ) -> List[GeoSearchResult]:
     """
-    Nominatim API ile metin tabanlı yer arama.
+    Nominatim API ile metin tabanlı yer arama (yanıt önbelleklenir).
     """
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={
-                    "q": q,
-                    "format": "json",
-                    "limit": limit,
-                    "addressdetails": 0,
-                },
-                headers={
-                    "User-Agent": "GhostBuilding/1.0 (https://ghostbuilding.dev)",
-                },
-            )
-            resp.raise_for_status()
-            results = resp.json()
+    query = " ".join(q.split())
+    if len(query) < 2:
+        raise HTTPException(status_code=422, detail="Arama en az 2 karakter olmalı.")
+    results = await _nominatim(
+        "search",
+        {
+            "q": query,
+            "format": "json",
+            "limit": str(limit),
+            "addressdetails": "0",
+            "accept-language": "tr",
+        },
+    )
+    if not isinstance(results, list):
+        raise _geocode_error()
 
-        return [
-            GeoSearchResult(
-                display_name=r.get("display_name", ""),
-                lat=float(r.get("lat", 0)),
-                lng=float(r.get("lon", 0)),
-                place_type=r.get("type"),
-                importance=float(r.get("importance", 0)) if r.get("importance") else None,
+    places: List[GeoSearchResult] = []
+    for r in results:
+        try:
+            places.append(
+                GeoSearchResult(
+                    display_name=r["display_name"],
+                    lat=float(r["lat"]),
+                    lng=float(r["lon"]),
+                    place_type=r.get("type"),
+                    importance=float(r["importance"]) if r.get("importance") is not None else None,
+                )
             )
-            for r in results
-        ]
-
-    except Exception as exc:
-        logger.error("Geo arama hatası: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Arama hatası: {str(exc)}",
-        )
+        except (KeyError, TypeError, ValueError):
+            continue  # koordinatsız sonuç haritada gösterilemez (eskiden 0,0'a düşüyordu)
+    return places
 
 
 @router.get(
@@ -227,9 +281,11 @@ async def region_stats(
         ).label("region"),
         func.count(Anomaly.id).label("total_count"),
         func.count(
-            func.nullif(Anomaly.status, "PENDING")
+            # Eskiden "beklemede değil" sayılıyordu: reddedilen bulgular da doğrulanmış görünüyordu.
+            case((Anomaly.status == AnomalyStatus.VERIFIED.value, 1))
         ).label("verified_count"),
-        func.round(func.avg(Anomaly.confidence_score), 1).label("avg_confidence"),
+        # Postgres'te round(double precision, integer) yoktur; numeric'e çevrilir.
+        func.round(cast(func.avg(Anomaly.confidence_score), Numeric), 1).label("avg_confidence"),
     ).group_by(text("region")).order_by(func.count(Anomaly.id).desc()).limit(100)
 
     result = await db.execute(stmt)

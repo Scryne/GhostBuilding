@@ -18,7 +18,7 @@ import logging
 import os
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -47,21 +47,22 @@ DEFAULT_MIN_CONTOUR_AREA: int = 100    # minimum bölge alanı (piksel²)
 DEFAULT_BLUR_KERNEL: int = 5           # Gaussian bulanıklık çekirdeği
 
 # Anomaly skorlama eşikleri
-# Eşikler ÖLÇÜMDEN: iki bağımsız uydu mozaiği (Esri, MapTiler) sıradan 40 konumda z=16'da
-# ortanca %71,5, p90 %80,1, p99 %87,6 piksel farkı veriyor (çekim tarihi, mevsim, gölge,
-# bakış açısı). Eski eşikler (%15 / %30) bu konumların 39/40'ını "yüksek anomali" sayıyordu.
+# Eşikler ÖLÇÜMDEN (2026-12-31): iki bağımsız uydu mozaiği (Esri, MapTiler) sıradan 40 konumda
+# z=16'da ortanca %70,5, p90 %81,1, p99 %83,2 piksel farkı veriyor (çekim tarihi, mevsim, gölge,
+# bakış açısı). Eski eşikler (%15 / %30) bu konumların 39'unu ve 37'sini aşıyordu.
 # Orta = taban p90, yüksek = taban p99: yalnız sıradan konumlara göre sıra dışı fark işaretlenir.
+# Sağlayıcılar mozaiklerini yeniler: 09-27'deki ölçümden bu yana 60 konumun 20'sinde fark değişti.
 # Yeniden ölçmek için: scripts/calibrate_diff.py (bkz. docs/algorithms.md).
-ANOMALY_HIGH_DIFF: float = 87.6        # diff_score > taban p99 → +40 puan
-ANOMALY_MEDIUM_DIFF: float = 80.1      # diff_score > taban p90 → +20 puan
+ANOMALY_HIGH_DIFF: float = 83.2        # diff_score > taban p99 → +40 puan
+ANOMALY_MEDIUM_DIFF: float = 81.1      # diff_score > taban p90 → +20 puan
 ANOMALY_MULTI_DISAGREE: int = 3        # 3+ sağlayıcı uyumsuzluğu → +20 puan
 
 # Kaynak sayısına göre taban (p90, p99). Üç kaynakta ölçü "en farklı çift" olduğu için
 # (üç çiftin en büyüğü) dağılım yukarı kayar: sıradan 20 Fransız konumunda (Esri + MapTiler
-# + IGN) p90 %88,8, p99 %99,0. İki kaynaklı eşik orada sıradan konumların ~%15'ini işaretlerdi.
+# + IGN) p90 %91,9, p99 %98,9. İki kaynaklı eşik orada sıradan 20 konumun 5'ini işaretlerdi.
 DIFF_BASELINES: dict[int, tuple[float, float]] = {
     2: (ANOMALY_MEDIUM_DIFF, ANOMALY_HIGH_DIFF),
-    3: (88.8, 99.0),
+    3: (91.85, 98.94),
 }
 
 
@@ -805,8 +806,8 @@ class PixelDiffAnalyzer:
         çiftini bulur ve anomali skoru hesaplar.
 
         Anomaly skorlama kuralları:
-          - diff_score > 30: +40 puan
-          - diff_score > 15: +20 puan
+          - fark > taban p99 (kaynak sayısına göre): +40 puan
+          - fark > taban p90: +20 puan
           - 3+ sağlayıcı aynı fikirde değilse: +20 puan
 
         Args:
@@ -912,22 +913,25 @@ class PixelDiffAnalyzer:
         # En yüksek fark skoru
         max_score = max(p.diff_result.diff_score for p in pair_results)
 
-        if max_score > ANOMALY_HIGH_DIFF:
+        # Eşikler kaynak sayısına bağlıdır: üç kaynakta sıradan konumların tabanı daha yüksektir.
+        medium_diff, high_diff = diff_baseline(len(provider_names))
+
+        if max_score > high_diff:
             anomaly_score += 40.0
             reasons.append(
-                f"Yüksek fark tespit edildi (maks: {max_score:.1f}% > {ANOMALY_HIGH_DIFF}%)"
+                f"Yüksek fark tespit edildi (maks: {max_score:.1f}% > {high_diff}%)"
             )
-        elif max_score > ANOMALY_MEDIUM_DIFF:
+        elif max_score > medium_diff:
             anomaly_score += 20.0
             reasons.append(
-                f"Orta düzey fark tespit edildi (maks: {max_score:.1f}% > {ANOMALY_MEDIUM_DIFF}%)"
+                f"Orta düzey fark tespit edildi (maks: {max_score:.1f}% > {medium_diff}%)"
             )
 
         # Uyumsuz sağlayıcı sayısı
-        # Bir sağlayıcı, herhangi bir çiftte diff_score > 15 ise "uyumsuz"
+        # Bir kaynak, herhangi bir çiftte farkı taban p90'ı aşıyorsa "uyumsuz" sayılır
         disagreeing: set[str] = set()
         for pair in pair_results:
-            if pair.diff_result.diff_score > ANOMALY_MEDIUM_DIFF:
+            if pair.diff_result.diff_score > medium_diff:
                 disagreeing.add(pair.provider_a)
                 disagreeing.add(pair.provider_b)
 
@@ -1040,7 +1044,7 @@ class DiffVisualizer:
         Returns:
             Benzersiz dosya adı.
         """
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         unique_id = uuid.uuid4().hex[:8]
         return f"{prefix}_{timestamp}_{unique_id}.{ext}"
 
@@ -1263,7 +1267,7 @@ class DiffVisualizer:
         import json
 
         out_dir = self._ensure_output_dir()
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         unique_id = uuid.uuid4().hex[:8]
 
         paths: Dict[str, str] = {}
@@ -1280,7 +1284,7 @@ class DiffVisualizer:
         summary = {
             "provider_a": label1,
             "provider_b": label2,
-            "analyzed_at": datetime.utcnow().isoformat(),
+            "analyzed_at": datetime.now(timezone.utc).isoformat(),
             **diff_result.to_dict(),
         }
         json_path.write_text(

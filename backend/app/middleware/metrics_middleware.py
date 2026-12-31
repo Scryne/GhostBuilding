@@ -26,21 +26,21 @@ from app.utils.metrics import (
 )
 
 
-def _normalize_path(path: str) -> str:
+def _endpoint_label(request: Request) -> str:
     """
-    Endpoint yolunu normalize eder (UUID, ID gibi dinamik segmentleri kaldırır).
-    Prometheus kardinalitesini düşük tutar.
-    """
-    import re
+    Metrik etiketi: eşleşen rotanın kalıbı (``/api/v1/anomalies/{anomaly_id}``).
 
-    # UUID pattern
-    path = re.sub(
-        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-        "{id}",
-        path,
-    )
-    # Numeric IDs
-    path = re.sub(r"/\d+", "/{id}", path)
+    Rotayla eşleşmeyen her adres tek etikete iner; yoksa rastgele adres deneyen bir tarayıcı
+    her deneme için kalıcı bir zaman serisi açar ve belleği doldurur.
+    """
+    scope = request.scope
+    if "endpoint" not in scope:
+        return "unmatched"
+    path = request.url.path
+    if path.startswith("/media/"):
+        return "/media/anomaly_images/{file}"
+    for name, value in (scope.get("path_params") or {}).items():
+        path = path.replace(f"/{value}", f"/{{{name}}}", 1)
     return path
 
 
@@ -50,34 +50,23 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
-        method = request.method
-        path = _normalize_path(request.url.path)
-
         # /metrics endpoint'i metriklerden hariç tut
-        if path == "/metrics":
+        if request.url.path == "/metrics":
             return await call_next(request)
 
-        http_requests_in_progress.labels(method=method).inc()
+        method = request.method
+        status_code = "500"
         start_time = time.perf_counter()
-
+        http_requests_in_progress.labels(method=method).inc()
         try:
             response = await call_next(request)
-        except Exception:
-            http_requests_total.labels(
-                method=method, endpoint=path, status_code="500"
-            ).inc()
+            status_code = str(response.status_code)
+            return response
+        finally:
+            # Rota ancak istek işlendikten sonra bellidir; istemci koparsa da sayaç geri iner.
+            endpoint = _endpoint_label(request)
             http_requests_in_progress.labels(method=method).dec()
-            raise
-
-        duration = time.perf_counter() - start_time
-        status_code = str(response.status_code)
-
-        http_requests_total.labels(
-            method=method, endpoint=path, status_code=status_code
-        ).inc()
-        http_request_duration_seconds.labels(method=method, endpoint=path).observe(
-            duration
-        )
-        http_requests_in_progress.labels(method=method).dec()
-
-        return response
+            http_requests_total.labels(method=method, endpoint=endpoint, status_code=status_code).inc()
+            http_request_duration_seconds.labels(method=method, endpoint=endpoint).observe(
+                time.perf_counter() - start_time
+            )

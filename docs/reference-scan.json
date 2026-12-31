@@ -1,5 +1,5 @@
 {
- "tarih": "2026-09-27T13:55:21+00:00",
+ "tarih": "2026-12-31T01:16:52+00:00",
  "zoom": 16,
  "esik": 50.0,
  "konumlar": [
@@ -15,7 +15,7 @@
    "ham_piksel_farki": 6.27,
    "ham_sansur": 20.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 50.0,
+   "bulaniklik_puani": 0.0,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -111,7 +111,7 @@
    "ham_piksel_farki": 1.21,
    "ham_sansur": 20.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 50.0,
+   "bulaniklik_puani": 0.0,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -125,16 +125,11 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 25.7,
-   "ham_sansur": 25.0,
+   "ham_piksel_farki": 25.17,
+   "ham_sansur": 55.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 53.12,
-   "anomaliler": [
-    {
-     "kategori": "CENSORED_AREA",
-     "guven": 53.1
-    }
-   ],
+   "bulaniklik_puani": 45.52,
+   "anomaliler": [],
    "yazilan": 0
   },
   {
@@ -148,9 +143,9 @@
     "maptiler"
    ],
    "ham_piksel_farki": 17.16,
-   "ham_sansur": 15.0,
+   "ham_sansur": 45.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 0.0,
+   "bulaniklik_puani": 32.13,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -163,17 +158,17 @@
     "esri",
     "maptiler"
    ],
-   "ham_piksel_farki": 91.71,
+   "ham_piksel_farki": 92.11,
    "ham_sansur": 0.0,
-   "piksel_puani": 66.59,
+   "piksel_puani": 76.52,
    "bulaniklik_puani": 0.0,
    "anomaliler": [
     {
      "kategori": "IMAGE_DISCREPANCY",
-     "guven": 66.6
+     "guven": 76.5
     }
    ],
-   "yazilan": 0
+   "yazilan": 1
   },
   {
    "konum": "Sivastopol körfezi",
@@ -202,9 +197,9 @@
     "maptiler"
    ],
    "ham_piksel_farki": 91.22,
-   "ham_sansur": 0.0,
-   "piksel_puani": 11.85,
-   "bulaniklik_puani": 0.0,
+   "ham_sansur": 30.0,
+   "piksel_puani": 0.0,
+   "bulaniklik_puani": 12.05,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -218,7 +213,7 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 61.53,
+   "ham_piksel_farki": 61.93,
    "ham_sansur": 0.0,
    "piksel_puani": 0.0,
    "bulaniklik_puani": 0.0,
@@ -270,9 +265,9 @@
     "maptiler"
    ],
    "ham_piksel_farki": 87.76,
-   "ham_sansur": 20.0,
+   "ham_sansur": 50.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 50.0,
+   "bulaniklik_puani": 38.82,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -286,10 +281,10 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 83.15,
-   "ham_sansur": 0.0,
+   "ham_piksel_farki": 85.08,
+   "ham_sansur": 30.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 0.0,
+   "bulaniklik_puani": 12.05,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -303,10 +298,10 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 49.61,
-   "ham_sansur": 10.0,
+   "ham_piksel_farki": 81.33,
+   "ham_sansur": 40.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 0.0,
+   "bulaniklik_puani": 25.44,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -321,16 +316,16 @@
     "maptiler"
    ],
    "ham_piksel_farki": 99.78,
-   "ham_sansur": 0.0,
-   "piksel_puani": 88.94,
-   "bulaniklik_puani": 0.0,
+   "ham_sansur": 30.0,
+   "piksel_puani": 89.56,
+   "bulaniklik_puani": 12.05,
    "anomaliler": [
     {
      "kategori": "IMAGE_DISCREPANCY",
-     "guven": 88.9
+     "guven": 89.6
     }
    ],
-   "yazilan": 0
+   "yazilan": 1
   },
   {
    "konum": "Luxeuil hava üssü (BA 116), Fransa",
@@ -342,10 +337,10 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 93.29,
-   "ham_sansur": 15.0,
-   "piksel_puani": 22.03,
-   "bulaniklik_puani": 0.0,
+   "ham_piksel_farki": 51.12,
+   "ham_sansur": 45.0,
+   "piksel_puani": 0.0,
+   "bulaniklik_puani": 32.13,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -374,7 +369,7 @@
     "esri",
     "maptiler"
    ],
-   "ham_piksel_farki": 78.22,
+   "ham_piksel_farki": 72.04,
    "ham_sansur": 0.0,
    "piksel_puani": 0.0,
    "bulaniklik_puani": 0.0,
@@ -424,10 +419,10 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 38.67,
-   "ham_sansur": 0.0,
+   "ham_piksel_farki": 49.35,
+   "ham_sansur": 30.0,
    "piksel_puani": 0.0,
-   "bulaniklik_puani": 0.0,
+   "bulaniklik_puani": 12.05,
    "anomaliler": [],
    "yazilan": 0
   },
@@ -458,9 +453,9 @@
     "ign",
     "maptiler"
    ],
-   "ham_piksel_farki": 91.89,
+   "ham_piksel_farki": 91.72,
    "ham_sansur": 0.0,
-   "piksel_puani": 15.12,
+   "piksel_puani": 0.0,
    "bulaniklik_puani": 0.0,
    "anomaliler": [],
    "yazilan": 0

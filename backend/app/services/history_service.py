@@ -26,9 +26,11 @@ HISTORY_SOURCE = "Esri World Imagery Wayback"
 # Bulgu karoları da bu klasörden servis edilir (main.py: /media/anomaly_images).
 HISTORY_MEDIA_SUBDIR = "anomaly_images"
 
+# Sınıflandırma yalnız piksel farkı ve ortalama parlaklıktan gelir: "yapı belirdi" demek ölçülmemiş
+# bir iddia olurdu. Etiket görüneni söyler, yorumu incelemeye bırakır.
 CHANGE_LABELS: Dict[str, str] = {
-    ChangeType.STRUCTURE_APPEARED.value: "Yeni yapı ya da yüzey",
-    ChangeType.STRUCTURE_DISAPPEARED.value: "Yapı ya da yüzey kayboldu",
+    ChangeType.STRUCTURE_APPEARED.value: "Yüzey belirgin biçimde açıldı",
+    ChangeType.STRUCTURE_DISAPPEARED.value: "Yüzey belirgin biçimde koyulaştı",
     ChangeType.BLUR_APPLIED.value: "Görüntü bulanıklaştı",
     ChangeType.BLUR_REMOVED.value: "Bulanıklık kalktı",
     ChangeType.RESOLUTION_CHANGED.value: "Çözünürlük değişti",
@@ -98,6 +100,7 @@ async def store_anomaly_history(anomaly_id: str) -> Dict[str, Any]:
     """Bulgunun zaman serisini üretip ``meta_data["history"]``'ye yazar (Celery görevi çağırır)."""
     from sqlalchemy import select
 
+    from app.db.meta import merge_meta
     from app.db.session import AsyncSessionLocal
     from app.models.anomaly import Anomaly
 
@@ -114,10 +117,6 @@ async def store_anomaly_history(anomaly_id: str) -> Dict[str, Any]:
         history = {"status": "failed", "generated_at": datetime.now(timezone.utc).isoformat()}
 
     async with AsyncSessionLocal() as session:
-        anomaly = (await session.execute(select(Anomaly).where(Anomaly.id == anomaly_id))).scalar_one_or_none()
-        if anomaly is None:
+        if not await merge_meta(session, anomaly_id, {"history": history}):
             return {"status": "missing"}
-        # JSONB değişikliği yeni sözlükle atanır; yerinde değiştirmeyi SQLAlchemy görmez.
-        anomaly.meta_data = {**(anomaly.meta_data or {}), "history": history}
-        await session.commit()
     return history

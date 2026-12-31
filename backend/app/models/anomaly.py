@@ -11,6 +11,8 @@ class Anomaly(Base):
 
     __table_args__ = (
         Index('ix_anomalies_category_status_confidence', 'category', 'status', 'confidence_score'),
+        # Mesafe sorguları (ST_DWithin) geography türüyle yapılır.
+        Index('ix_anomalies_geography', text('(geom::geography)'), postgresql_using='gist'),
         Index('ix_anomalies_covering', 'category', 'status', 'lat', 'lng', 'confidence_score'),
     )
 

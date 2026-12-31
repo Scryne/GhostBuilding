@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey, text
+from sqlalchemy import Column, String, Text, DateTime, ForeignKey, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import uuid
@@ -6,6 +6,8 @@ from app.db.base_class import Base
 
 class Verification(Base):
     __tablename__ = "verifications"
+    # Kullanıcı başına bulguda tek oy; kural veritabanında da durur.
+    __table_args__ = (UniqueConstraint("anomaly_id", "user_id", name="uq_verifications_anomaly_user"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     anomaly_id = Column(UUID(as_uuid=True), ForeignKey("anomalies.id", ondelete="CASCADE"), nullable=False)

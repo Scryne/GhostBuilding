@@ -311,7 +311,9 @@ async def test_update_password_revokes_old_sessions(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_update_password_wrong_current(client: AsyncClient, test_user, user_token):
-    """Yanlış mevcut şifre ile değiştirme 401 dönmeli."""
+    """
+    Yanlış mevcut şifre 400 döner: 401 "oturumun geçersiz" demektir ve istemci oturumu kapatır.
+    """
     response = await client.patch(
         "/api/v1/auth/me",
         headers=auth_header(user_token),
@@ -321,4 +323,5 @@ async def test_update_password_wrong_current(client: AsyncClient, test_user, use
         },
     )
 
-    assert response.status_code == 401
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "invalid_current_password"

@@ -19,7 +19,15 @@ from typing import Optional
 _XSS_PATTERNS = [
     re.compile(r"<\s*script", re.IGNORECASE),
     re.compile(r"javascript\s*:", re.IGNORECASE),
-    re.compile(r"on\w+\s*=", re.IGNORECASE),       # onclick=, onload=, etc.
+    # Etiket içindeki her olay özniteliği; etiket dışında yalnız gerçek olay adları. Eskiden "on…="
+    # geçen her düz metin ("son = 2024") saldırı sayılıp yorum reddediliyordu.
+    re.compile(r"<[^>]*\bon\w+\s*=", re.IGNORECASE),
+    re.compile(
+        r"\bon(?:abort|animation\w*|before\w+|blur|change|click|contextmenu|copy|cut|dblclick|drag\w*|drop|"
+        r"error|focus\w*|hashchange|input|invalid|key(?:down|press|up)|load\w*|message|mouse\w+|paste|"
+        r"pointer\w+|popstate|reset|resize|scroll|select|submit|toggle|touch\w+|transition\w*|unload|wheel)\s*=",
+        re.IGNORECASE,
+    ),
     re.compile(r"<\s*iframe", re.IGNORECASE),
     re.compile(r"<\s*object", re.IGNORECASE),
     re.compile(r"<\s*embed", re.IGNORECASE),
@@ -36,7 +44,7 @@ _SQL_PATTERNS = [
     re.compile(r";\s*DELETE\s+FROM", re.IGNORECASE),
     re.compile(r"UNION\s+SELECT", re.IGNORECASE),
     re.compile(r"'\s*OR\s+'1'\s*=\s*'1", re.IGNORECASE),
-    re.compile(r"--\s*$", re.MULTILINE),
+    re.compile(r"['\";][^\n]*--\s*$", re.MULTILINE),
 ]
 
 
@@ -112,15 +120,16 @@ def validate_safe_string(value: Optional[str], field_name: str = "alan") -> Opti
     """
     Pydantic validator'larda kullanılmak üzere güvenlik kontrolü.
 
-    XSS veya SQL injection tespit edilirse ValueError fırlatır.
-    Aksi halde sanitize edilmiş string'i döndürür.
+    XSS veya SQL injection tespit edilirse ValueError fırlatır. Aksi halde metni kırpılmış ve
+    null byte'sız döndürür. HTML kaçışı YAPILMAZ: metin düz saklanır, kaçışı ekrana yazan katman
+    (React) yapar. İkisi birden yapılınca "Türkiye'de" ekranda "Türkiye&#x27;de" görünüyordu.
 
     Args:
         value: Doğrulanacak string.
         field_name: Hata mesajında kullanılacak alan adı.
 
     Returns:
-        Sanitize edilmiş string veya None.
+        Temizlenmiş string veya None.
 
     Raises:
         ValueError: Tehlikeli içerik tespit edildiğinde.
@@ -140,4 +149,4 @@ def validate_safe_string(value: Optional[str], field_name: str = "alan") -> Opti
             f"Yapısal sorgu işaretçileri yasaktır."
         )
 
-    return sanitize_string(value)
+    return value.replace("\x00", "").strip()

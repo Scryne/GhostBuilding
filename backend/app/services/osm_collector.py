@@ -244,6 +244,38 @@ def _geometry_to_coords(geom: List[Dict[str, float]]) -> List[List[float]]:
     return [[pt["lon"], pt["lat"]] for pt in geom if "lat" in pt and "lon" in pt]
 
 
+def _relation_outer_rings(members: List[Dict[str, Any]]) -> List[List[List[float]]]:
+    """
+    İlişkinin dış halkaları. Overpass ``out geom`` geometriyi ilişkide üyelerin içinde verir;
+    eskiden üst düzey ``geometry`` arandığı için avlulu ve çok parçalı binalar düşüyordu.
+    Bir halka birden çok yola bölünmüş olabilir: uçları tutan parçalar birleştirilir.
+    """
+    parts = [
+        _geometry_to_coords(m.get("geometry") or [])
+        for m in members
+        if m.get("type") == "way" and m.get("role") in ("outer", "")
+    ]
+    parts = [p for p in parts if len(p) >= 2]
+    rings: List[List[List[float]]] = []
+    while parts:
+        ring = parts.pop(0)
+        joined = True
+        while ring[0] != ring[-1] and joined:
+            joined = False
+            for i, part in enumerate(parts):
+                if part[0] == ring[-1]:
+                    ring = ring + part[1:]
+                elif part[-1] == ring[-1]:
+                    ring = ring + part[-2::-1]
+                else:
+                    continue
+                parts.pop(i)
+                joined = True
+                break
+        rings.append(ring)
+    return rings
+
+
 def _overpass_element_to_building(element: Dict[str, Any]) -> Optional[Building]:
     """
     Overpass API yanıtındaki tek bir elementi Building objesine çevirir.
@@ -257,28 +289,22 @@ def _overpass_element_to_building(element: Dict[str, Any]) -> Optional[Building]
     osm_type = element.get("type", "way")
     osm_id = element.get("id", 0)
     tags = element.get("tags", {})
-    geom_raw = element.get("geometry", [])
-
-    if not geom_raw:
-        # Geometry yoksa atla
+    if osm_type == "relation":
+        rings = _relation_outer_rings(element.get("members") or [])
+    else:
+        rings = [_geometry_to_coords(element.get("geometry") or [])]
+    rings = [r if r[0] == r[-1] else [*r, r[0]] for r in rings if len(r) >= 3]
+    if not rings:
         return None
 
-    coords = _geometry_to_coords(geom_raw)
-    if len(coords) < 3:
-        return None
+    geometry: Dict[str, Any] = (
+        {"type": "Polygon", "coordinates": [rings[0]]}
+        if len(rings) == 1
+        else {"type": "MultiPolygon", "coordinates": [[r] for r in rings]}
+    )
 
-    # GeoJSON Polygon oluştur
-    # Polygon'un kapalı olmasını sağla
-    if coords[0] != coords[-1]:
-        coords.append(coords[0])
-
-    geometry: Dict[str, Any] = {
-        "type": "Polygon",
-        "coordinates": [coords],
-    }
-
-    centroid = _compute_centroid(coords)
-    area = _calculate_polygon_area_m2(coords, centroid[0])
+    centroid = _compute_centroid(max(rings, key=len))
+    area = sum(_calculate_polygon_area_m2(r, centroid[0]) for r in rings)
 
     building_type = tags.get("building", "yes")
     name = tags.get("name") or tags.get("name:en") or tags.get("name:tr")

@@ -8,8 +8,8 @@ engine_args = {
 
 if not settings.DATABASE_URL.startswith("sqlite"):
     engine_args.update({
-        "pool_size": 20,
-        "max_overflow": 15,
+        "pool_size": settings.DATABASE_POOL_SIZE,
+        "max_overflow": settings.MAX_OVERFLOW,
         "pool_pre_ping": True,
     })
 

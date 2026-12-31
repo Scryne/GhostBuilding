@@ -208,7 +208,7 @@ async def test_scan_status_yalniz_kayitli_bulgu_adresi(client: AsyncClient):
     sonuc.state = "SUCCESS"
     sonuc.result = {"anomalies": [kayitli.to_dict(), yazilamayan.to_dict()]}
     with patch("app.tasks.celery_app.celery_app.AsyncResult", return_value=sonuc):
-        response = await client.get("/api/v1/anomalies/scan/gorev-1/status")
+        response = await client.get(f"/api/v1/anomalies/scan/{uuid.uuid4()}/status")
 
     assert response.status_code == 200
     data = response.json()
@@ -243,11 +243,12 @@ async def test_scan_rate_limit(client: AsyncClient, user_token):
     """
     Rate limit aşıldığında 429 dönmeli.
 
-    Redis mock'ı rate limit count'unu 5+ olarak döndürür.
+    Sayaç tek komutla artırılır; altıncı istek sınırı aşar.
     """
-    # Redis'in rate limit sayısını 5 olarak döndürmesini sağla
+    pipe = MagicMock()
+    pipe.execute = AsyncMock(return_value=[6, True])
     mock_redis = AsyncMock()
-    mock_redis.get = AsyncMock(return_value="5")  # 5 = limit'te
+    mock_redis.pipeline = MagicMock(return_value=pipe)
     mock_redis.ttl = AsyncMock(return_value=1800)
     mock_redis.aclose = AsyncMock()
 

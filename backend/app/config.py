@@ -1,5 +1,11 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List, Literal, Optional
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_SECRET_KEY = "supersecretkey_change_in_production"
+PRODUCTION_ENVIRONMENTS = ("production", "prod", "staging")
+
 
 class Settings(BaseSettings):
     # APP Configuration
@@ -7,8 +13,14 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
     DEBUG: bool = False
     ENVIRONMENT: str = "dev"
-    SECRET_KEY: str = "supersecretkey_change_in_production"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALLOWED_ORIGINS: List[str] = ["*"]
+    # Uygulamanın önündeki, X-Forwarded-For'a ekleme yapan bizim vekil sayımız (nginx = 1).
+    # 0 iken başlık yok sayılır: istemci kendi adresini uyduramaz.
+    TRUSTED_PROXY_COUNT: int = 0
+    # Dış servislere (Nominatim, Overpass, karo sunucuları) giden isteklerde kimlik. Kendi kurulumunu
+    # yayınlayan, iletişim adresini buraya yazar.
+    HTTP_USER_AGENT: str = "GhostBuilding/0.2 (+https://github.com/Scryne/GhostBuilding)"
     MAX_SCAN_RADIUS_KM: int = 50
     # Anomali puanı 50 = sinyal, sıradan konumların p99'unu aşıyor (bkz. docs/algorithms.md).
     ANOMALY_CONFIDENCE_THRESHOLD: float = 50.0
@@ -59,6 +71,11 @@ class Settings(BaseSettings):
     RATE_LIMIT_READ_PER_MINUTE: int = 240
     RATE_LIMIT_PER_MINUTE: int = 60
     RATE_LIMIT_SCAN_PER_HOUR: int = 10
+    # Aynı hesabın saatlik taraması (IP sınırına ek; hesap paylaşılan adresten bağımsız sayılır).
+    RATE_LIMIT_SCAN_PER_USER_PER_HOUR: int = 5
+    # Üçüncü taraf kotası harcayan okuma uçları
+    RATE_LIMIT_TILE_COMPARE_PER_MINUTE: int = 20
+    RATE_LIMIT_GEOCODE_PER_MINUTE: int = 30
     RATE_LIMIT_LOGIN_PER_MINUTE: int = 5
     # Parola sıfırlama / doğrulama yeniden gönderme: IP başına (middleware) ve hedef adres
     # başına (auth_service) saatlik üst sınır. Adres sınırı aşılınca yanıt değişmez, yalnız
@@ -91,11 +108,29 @@ class Settings(BaseSettings):
 
     # MONITORING Configuration
     ENABLE_PROMETHEUS: bool = True
+    # Tanımlıysa /metrics yalnız ``Authorization: Bearer <değer>`` ile açılır.
+    METRICS_TOKEN: Optional[str] = None
+    # Celery işçisinin kendi ölçüm portu (API süreci işçinin sayaçlarını göremez). 0 = kapalı.
+    WORKER_METRICS_PORT: int = 0
 
     model_config = SettingsConfigDict(
         env_file=".env", 
         env_file_encoding="utf-8", 
         extra="ignore"
     )
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() in PRODUCTION_ENVIRONMENTS
+
+    @model_validator(mode="after")
+    def _production_needs_real_secret(self) -> "Settings":
+        """Depodaki varsayılan anahtarla açılan üretim sunucusunda herkes yönetici token'ı üretebilir."""
+        if self.is_production and (self.SECRET_KEY == DEFAULT_SECRET_KEY or len(self.SECRET_KEY) < 32):
+            raise ValueError(
+                "SECRET_KEY üretimde en az 32 karakterlik kendi değeriniz olmalı "
+                "(ör. python -c \"import secrets; print(secrets.token_urlsafe(48))\")."
+            )
+        return self
 
 settings = Settings()

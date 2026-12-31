@@ -1,106 +1,81 @@
 """
-celery_signals.py — Celery Görev Sinyal Dinleyicileri.
+celery_signals.py — Celery görev yaşam döngüsünden Prometheus ölçümleri.
 
-Prometheus metriklerini Celery görev yaşam döngüsü sinyalleri
-üzerinden otomatik olarak günceller.
-
-Her görev başladığında, başarıyla tamamlandığında veya hata aldığında
-ilgili Prometheus counter ve histogram güncellenir.
-
-Kullanım:
-    celery_app.py'de import edin:
-        import app.utils.celery_signals  # noqa: F401
+``celery_app.py`` içe aktardığında dinleyiciler kaydolur. İşçi süreçleri çatallandığı için sayaçlar
+çocuk süreçlerde birikir: ``PROMETHEUS_MULTIPROC_DIR`` tanımlıysa ana süreç hepsini toplayıp
+``WORKER_METRICS_PORT`` üzerinden yayınlar. Port 0 ise yayın kapalıdır.
 """
 
 from __future__ import annotations
 
+import logging
+import os
 import time
 from typing import Any
 
-from celery.signals import (
-    task_prerun,
-    task_postrun,
-    task_failure,
-    task_retry,
+from celery.signals import task_postrun, task_prerun, worker_init, worker_process_shutdown
+
+from app.config import settings
+from app.utils.metrics import (
+    active_scans,
+    anomaly_scan_duration_seconds,
+    celery_task_duration_seconds,
+    celery_task_total,
 )
 
+logger = logging.getLogger(__name__)
 
-# Görev başlangıç zamanlarını sakla
-_task_start_times: dict[str, float] = {}
+SCAN_TASK = "app.tasks.scan_tasks.scan_coordinate"
+# Görevin gerçek sonucu. Eskiden her bitiş "success" sayılıyordu, hata alarmı hiç çalmazdı.
+STATE_LABELS = {"SUCCESS": "success", "FAILURE": "failure", "RETRY": "retry"}
+
+_started: dict[str, float] = {}
 
 
 @task_prerun.connect
-def _on_task_prerun(
-    sender: Any = None,
-    task_id: str = "",
-    task: Any = None,
-    **kwargs: Any,
-) -> None:
-    """Görev başlamadan önce: başlangıç zamanını kaydet."""
-    _task_start_times[task_id] = time.perf_counter()
+def on_task_prerun(task_id: str = "", task: Any = None, **_: Any) -> None:
+    _started[task_id] = time.perf_counter()
+    if getattr(task, "name", "") == SCAN_TASK:
+        active_scans.inc()
 
 
 @task_postrun.connect
-def _on_task_postrun(
-    sender: Any = None,
-    task_id: str = "",
-    task: Any = None,
-    state: str = "",
-    **kwargs: Any,
-) -> None:
-    """Görev tamamlandıktan sonra: süre ve başarı metriklerini kaydet."""
+def on_task_postrun(task_id: str = "", task: Any = None, state: str = "", **_: Any) -> None:
+    name = getattr(task, "name", "unknown")
+    status = STATE_LABELS.get(state, "failure")
+    celery_task_total.labels(task_name=name, status=status).inc()
+
+    started = _started.pop(task_id, None)
+    if started is None:
+        return
+    duration = time.perf_counter() - started
+    celery_task_duration_seconds.labels(task_name=name).observe(duration)
+    if name == SCAN_TASK:
+        active_scans.dec()
+        if status == "success":
+            anomaly_scan_duration_seconds.labels(scan_type="coordinate").observe(duration)
+
+
+@worker_init.connect
+def start_metrics_server(**_: Any) -> None:
+    if not (settings.ENABLE_PROMETHEUS and settings.WORKER_METRICS_PORT):
+        return
+    from prometheus_client import REGISTRY, CollectorRegistry, start_http_server
+    from prometheus_client.multiprocess import MultiProcessCollector
+
+    registry = REGISTRY
+    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        MultiProcessCollector(registry)
     try:
-        from app.utils.metrics import celery_task_total, celery_task_duration_seconds
-
-        task_name = task.name if task else "unknown"
-
-        # Başarı counter
-        celery_task_total.labels(task_name=task_name, status="success").inc()
-
-        # Süre histogram
-        start_time = _task_start_times.pop(task_id, None)
-        if start_time is not None:
-            duration = time.perf_counter() - start_time
-            celery_task_duration_seconds.labels(task_name=task_name).observe(duration)
-
-    except Exception:
-        pass
+        start_http_server(settings.WORKER_METRICS_PORT, registry=registry)
+    except OSError as exc:  # port dolu: ölçüm yayınlanmaz ama işçi çalışmaya devam eder
+        logger.warning("İşçi ölçümleri yayınlanamadı (port %s): %s", settings.WORKER_METRICS_PORT, exc)
 
 
-@task_failure.connect
-def _on_task_failure(
-    sender: Any = None,
-    task_id: str = "",
-    exception: Exception = None,
-    **kwargs: Any,
-) -> None:
-    """Görev hata aldığında: hata counter'ını güncelle."""
-    try:
-        from app.utils.metrics import celery_task_total
+@worker_process_shutdown.connect
+def forget_dead_process(pid: Any = None, **_: Any) -> None:
+    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        from prometheus_client.multiprocess import mark_process_dead
 
-        task_name = sender.name if sender else "unknown"
-        celery_task_total.labels(task_name=task_name, status="failure").inc()
-
-        # Başlangıç zamanını temizle
-        _task_start_times.pop(task_id, None)
-
-    except Exception:
-        pass
-
-
-@task_retry.connect
-def _on_task_retry(
-    sender: Any = None,
-    request: Any = None,
-    reason: str = "",
-    **kwargs: Any,
-) -> None:
-    """Görev retry durumunda: retry counter'ını güncelle."""
-    try:
-        from app.utils.metrics import celery_task_total
-
-        task_name = sender.name if sender else "unknown"
-        celery_task_total.labels(task_name=task_name, status="retry").inc()
-
-    except Exception:
-        pass
+        mark_process_dead(pid or os.getpid())

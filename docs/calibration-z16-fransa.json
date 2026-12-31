@@ -2,16 +2,16 @@
  "zoom": 16,
  "n": 20,
  "diff_score": {
-  "median": 76.62,
-  "p90": 88.79,
-  "p99": 98.95,
-  "max": 99.68
+  "median": 72.83,
+  "p90": 91.85,
+  "p99": 98.94,
+  "max": 99.67
  },
  "censorship": {
   "median": 0.0,
-  "p90": 1.5,
-  "p99": 19.05,
-  "max": 20.0
+  "p90": 21.0,
+  "p99": 58.35,
+  "max": 65.0
  },
  "rows": [
   {
@@ -21,8 +21,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 86.95,
-   "ssim": 0.16,
+   "diff_score": 85.6,
+   "ssim": 0.197,
    "censorship": 0.0
   },
   {
@@ -54,8 +54,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 52.62,
-   "ssim": 0.323,
+   "diff_score": 58.47,
+   "ssim": 0.304,
    "censorship": 0.0
   },
   {
@@ -65,7 +65,7 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 88.0,
+   "diff_score": 91.41,
    "ssim": 0.11,
    "censorship": 0.0
   },
@@ -76,8 +76,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 62.63,
-   "ssim": 0.353,
+   "diff_score": 79.89,
+   "ssim": 0.358,
    "censorship": 0.0
   },
   {
@@ -87,8 +87,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 76.68,
-   "ssim": 0.394,
+   "diff_score": 70.0,
+   "ssim": 0.287,
    "censorship": 0.0
   },
   {
@@ -109,8 +109,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 83.1,
-   "ssim": 0.887,
+   "diff_score": 68.03,
+   "ssim": 0.204,
    "censorship": 0.0
   },
   {
@@ -131,8 +131,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 77.06,
-   "ssim": 0.169,
+   "diff_score": 82.53,
+   "ssim": 0.235,
    "censorship": 0.0
   },
   {
@@ -164,8 +164,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 47.13,
-   "ssim": 0.441,
+   "diff_score": 51.64,
+   "ssim": 0.56,
    "censorship": 0.0
   },
   {
@@ -175,8 +175,8 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 1.94,
-   "ssim": 0.384,
+   "diff_score": 8.41,
+   "ssim": 0.313,
    "censorship": 20.0
   },
   {
@@ -186,9 +186,9 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 76.56,
-   "ssim": 0.207,
-   "censorship": 0.0
+   "diff_score": 30.49,
+   "ssim": 0.529,
+   "censorship": 30.0
   },
   {
    "konum": "Alpes vadisi",
@@ -219,9 +219,9 @@
     "ign",
     "maptiler"
    ],
-   "diff_score": 99.68,
-   "ssim": 0.583,
-   "censorship": 15.0
+   "diff_score": 99.67,
+   "ssim": 0.62,
+   "censorship": 65.0
   },
   {
    "konum": "Normandiya bocage",

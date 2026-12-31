@@ -65,7 +65,7 @@ MAX_RETRIES: int = 3
 RATE_LIMIT_PER_SECOND: int = 10  # sağlayıcı başına
 
 # Tek, dürüst kimlik: OSM tile politikası uygulamayı tanımlayan bir User-Agent ister.
-USER_AGENT: str = "GhostBuilding/0.2 (+https://github.com/Scryne/GhostBuilding)"
+USER_AGENT: str = settings.HTTP_USER_AGENT
 
 
 class TileProvider(str, Enum):
@@ -695,14 +695,16 @@ class WaybackFetcher:
         ...         date_from=datetime(2016, 1, 1),
         ...         date_to=datetime(2026, 1, 1),
         ...     )
-        ...     len(snapshots) <= 10
+        ...     len(snapshots) <= 20
         True
     """
 
     CONFIG_URL: str = (
         "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json"
     )
-    MAX_SNAPSHOTS: int = 10
+    # Aralıktan en çok bu kadar sürüm denenir. Eskiden 10 farklı görüntüde duruluyordu: sık yenilenen
+    # bir şehirde dizi ilk yıllarda doluyor, bugüne en yakın yıllar hiç görünmüyordu.
+    MAX_RELEASES: int = 20
     # Sürüm listesi büyük ve günde en fazla bir kez değişir; her konum için yeniden
     # indirmek bir bulgunun zaman serisini ~25 sn'ye çıkarıyordu.
     RELEASES_TTL_S: float = 6 * 3600
@@ -793,7 +795,7 @@ class WaybackFetcher:
             return []
 
         # Aynı görüntü çoğu sürümde tekrarlanır; örneklemi geniş tut, tekrarları ele.
-        candidates = self._spread(releases, self.MAX_SNAPSHOTS * 2)
+        candidates = self._spread(releases, self.MAX_RELEASES)
         snapshots: List[Dict[str, object]] = []
         seen: set[str] = set()
         for release in candidates:
@@ -815,8 +817,6 @@ class WaybackFetcher:
                     "provider": "esri_wayback",
                 }
             )
-            if len(snapshots) >= self.MAX_SNAPSHOTS:
-                break
 
         logger.info(
             "Esri Wayback: %d sürümden %d farklı görüntü (lat=%.4f, lng=%.4f, z=%d)",

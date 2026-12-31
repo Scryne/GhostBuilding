@@ -33,12 +33,24 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.meta import lock_anomaly
 from app.db.session import get_db
 from app.models.anomaly import Anomaly
 from app.models.user import User
 from app.models.verification import Verification
 from app.models.enums import AnomalyStatus, VerificationVote
+from app.routers.deps import valid_anomaly_id
 from app.services.auth_service import get_current_user
+from app.services.community import (
+    NORMAL_VOTE_WEIGHT,
+    TRUSTED_VERIFIER_THRESHOLD,
+    TRUSTED_VOTE_WEIGHT,
+    compute_weighted_votes as _compute_weighted_votes,
+    base_confidence as stored_base_confidence,
+    community_score as _compute_community_score,
+    final_confidence as combine_confidence,
+    trust_or_default,
+)
 from app.utils.sanitizer import validate_safe_string
 
 logger = logging.getLogger(__name__)
@@ -51,9 +63,6 @@ router = APIRouter()
 
 # trust_score 0–100 ölçeğinde, 50'den başlar, doğru tahminde +0.5. Eskiden eşik 4.0'dı
 # (0–5 ölçeği); her kullanıcı ilk oyundan itibaren "güvenilir" sayılıp 2× ağırlık alıyordu.
-TRUSTED_VERIFIER_THRESHOLD = 55.0    # başlangıçtan en az 10 net doğru tahmin → 2× ağırlık
-TRUSTED_VOTE_WEIGHT = 2.0            # Güvenilir doğrulayıcı oy çarpanı
-NORMAL_VOTE_WEIGHT = 1.0             # Normal oy ağırlığı
 
 AUTO_VERIFY_MIN_VOTES = 10           # Otomatik VERIFIED için min oy
 AUTO_VERIFY_CONFIRM_RATIO = 0.75     # Otomatik VERIFIED için min onay oranı
@@ -63,11 +72,6 @@ AUTO_REJECT_CONFIRM_RATIO = 0.25     # Otomatik REJECTED için max onay oranı
 
 CORRECT_PREDICTION_REWARD = 0.5      # Doğru tahmin trust ödülü
 WRONG_PREDICTION_PENALTY = 0.1       # Yanlış tahmin trust cezası (yumuşak)
-
-COMMUNITY_SCORE_HIGH_VOTES = 15.0    # 10+ oy: max community puan
-COMMUNITY_SCORE_MED_VOTES = 8.0      # 3-9 oy: max community puan
-COMMUNITY_SCORE_HIGH_THRESHOLD = 10  # Yüksek oy eşiği
-COMMUNITY_SCORE_MED_THRESHOLD = 3    # Orta oy eşiği
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Pydantic v2 Schemas
@@ -99,10 +103,8 @@ class VerifyRequest(BaseModel):
     @field_validator("comment")
     @classmethod
     def sanitize_comment(cls, v: Optional[str]) -> Optional[str]:
-        """Yorum alanını XSS saldırılarına karşı temizler."""
-        if v is not None:
-            return validate_safe_string(v, "Yorum")
-        return v
+        """Yorumu doğrular; düz metin olarak saklanır (ekranda kaçırma ön yüzün işi)."""
+        return validate_safe_string(v, "Yorum") or None
 
 
 class VerifyResponse(BaseModel):
@@ -203,111 +205,6 @@ class VerificationSummary(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════
 
 
-async def _compute_weighted_votes(
-    anomaly_id: str,
-    db: AsyncSession,
-) -> Dict[str, Any]:
-    """
-    Anomali için ağırlıklı oy istatistiklerini hesaplar.
-
-    Güvenilir doğrulayıcı (trust_score > 55) oyları 2× ağırlıkla sayılır.
-    UNCERTAIN oylar oran hesabına dahil edilmez.
-
-    Args:
-        anomaly_id: Anomali UUID.
-        db: Async veritabanı oturumu.
-
-    Returns:
-        Ağırlıklı oy istatistikleri sözlüğü:
-        - confirm_count, deny_count, uncertain_count (ağırlıksız)
-        - weighted_confirms, weighted_denies (ağırlıklı)
-        - total_effective (confirm + deny, ağırlıksız)
-        - confirm_ratio (ağırlıklı)
-    """
-    # Tüm doğrulamaları kullanıcı bilgisiyle birlikte çek
-    stmt = (
-        select(
-            Verification.vote,
-            User.trust_score,
-        )
-        .join(User, Verification.user_id == User.id)
-        .where(Verification.anomaly_id == anomaly_id)
-    )
-    result = await db.execute(stmt)
-    rows = result.all()
-
-    confirm_count = 0
-    deny_count = 0
-    uncertain_count = 0
-    weighted_confirms = 0.0
-    weighted_denies = 0.0
-
-    for row in rows:
-        vote = row.vote
-        trust = row.trust_score or 50.0
-
-        # Ağırlık: trusted verifier ise 2×
-        weight = (
-            TRUSTED_VOTE_WEIGHT
-            if trust > TRUSTED_VERIFIER_THRESHOLD
-            else NORMAL_VOTE_WEIGHT
-        )
-
-        if vote == VerificationVote.CONFIRM.value:
-            confirm_count += 1
-            weighted_confirms += weight
-        elif vote == VerificationVote.DENY.value:
-            deny_count += 1
-            weighted_denies += weight
-        elif vote == VerificationVote.UNCERTAIN.value:
-            uncertain_count += 1
-
-    total_effective = confirm_count + deny_count
-    total_weighted = weighted_confirms + weighted_denies
-
-    confirm_ratio = 0.0
-    if total_weighted > 0:
-        confirm_ratio = weighted_confirms / total_weighted
-
-    return {
-        "confirm_count": confirm_count,
-        "deny_count": deny_count,
-        "uncertain_count": uncertain_count,
-        "weighted_confirms": round(weighted_confirms, 1),
-        "weighted_denies": round(weighted_denies, 1),
-        "total_effective": total_effective,
-        "total_votes": confirm_count + deny_count + uncertain_count,
-        "confirm_ratio": round(confirm_ratio, 4),
-    }
-
-
-def _compute_community_score(
-    total_effective: int,
-    confirm_ratio: float,
-) -> float:
-    """
-    Topluluk güven skoru katkısını hesaplar.
-
-    Formül:
-        10+ oy → confirm_ratio × 15  (max 15 puan)
-        3-9 oy → confirm_ratio × 8   (max 8 puan)
-        < 3 oy → 0
-
-    Args:
-        total_effective: confirm + deny oy sayısı.
-        confirm_ratio: Ağırlıklı onay oranı (0.0–1.0).
-
-    Returns:
-        Topluluk güven skoru katkısı (0.0–15.0).
-    """
-    if total_effective >= COMMUNITY_SCORE_HIGH_THRESHOLD:
-        return round(confirm_ratio * COMMUNITY_SCORE_HIGH_VOTES, 2)
-    elif total_effective >= COMMUNITY_SCORE_MED_THRESHOLD:
-        return round(confirm_ratio * COMMUNITY_SCORE_MED_VOTES, 2)
-    else:
-        return 0.0
-
-
 async def _update_anomaly_score_and_status(
     anomaly: Anomaly,
     vote_stats: Dict[str, Any],
@@ -333,28 +230,19 @@ async def _update_anomaly_score_and_status(
     # --- Community score hesapla ---
     community_score = _compute_community_score(total_effective, confirm_ratio)
 
-    # --- Base score: community_score'u çıkar, orijinal analiz skorunu bul ---
-    # meta_data.base_confidence varsa onu kullan, yoksa mevcut scoru base kabul et
-    base_score = anomaly.confidence_score
-    if anomaly.meta_data and isinstance(anomaly.meta_data, dict):
-        base_score = anomaly.meta_data.get(
-            "base_confidence", anomaly.confidence_score
-        )
-    else:
-        # İlk kez: mevcut skoru base olarak kaydet
-        if anomaly.meta_data is None:
-            anomaly.meta_data = {}
-        anomaly.meta_data["base_confidence"] = anomaly.confidence_score
-        base_score = anomaly.confidence_score
-
-    # --- Final confidence ---
-    final_confidence = round(base_score + community_score, 2)
+    # --- Taban + katkı ---
+    base_score = stored_base_confidence(anomaly.meta_data, anomaly.confidence_score)
+    final_confidence = combine_confidence(base_score, community_score)
     anomaly.confidence_score = final_confidence
 
-    # --- Community score'u meta_data'ya yaz ---
-    anomaly.meta_data["community_score"] = community_score
-    anomaly.meta_data["confirm_ratio"] = confirm_ratio
-    anomaly.meta_data["total_votes"] = vote_stats["total_votes"]
+    # JSON alanı yeni sözlükle atanır: yerinde değiştirmeyi SQLAlchemy görmez, hiç kaydedilmezdi.
+    meta = {
+        **(anomaly.meta_data or {}),
+        "base_confidence": base_score,
+        "community_score": community_score,
+        "confirm_ratio": confirm_ratio,
+        "total_votes": vote_stats["total_votes"],
+    }
 
     # --- Otomatik durum değişimi ---
     old_status = anomaly.status
@@ -388,18 +276,22 @@ async def _update_anomaly_score_and_status(
         )
 
         # --- Kullanıcı trust_score güncelleme ---
-        await _update_voter_trust_scores(
+        meta["trust_deltas"] = await _update_voter_trust_scores(
             anomaly_id=str(anomaly.id),
             final_status=new_status,
             db=db,
+            previous=meta.get("trust_deltas") or {},
         )
+
+    anomaly.meta_data = meta
 
 
 async def _update_voter_trust_scores(
     anomaly_id: str,
     final_status: str,
     db: AsyncSession,
-) -> None:
+    previous: Dict[str, float],
+) -> Dict[str, float]:
     """
     Durum kesinleştikten sonra oy verenlerin trust_score'unu günceller.
 
@@ -407,85 +299,56 @@ async def _update_voter_trust_scores(
     - REJECTED olursa: DENY verenler +0.5, CONFIRM verenler -0.1
     - UNCERTAIN oylar etkilenmez
 
+    Bir bulgu kullanıcıya en çok bir kez puan yazar: karar sonradan tersine dönerse önceki
+    kararın yazdığı puan geri alınır. Eskiden durum gidip geldikçe ödül her seferinde yeniden
+    ekleniyordu; birkaç hesap aynı bulguyu çevirerek güven puanı biriktirebiliyordu.
+
     Args:
-        anomaly_id: Anomali UUID.
-        final_status: Kesinleşen durum (VERIFIED / REJECTED).
-        db: Async veritabanı oturumu.
+        previous: Bu bulgunun önceki kararında yazılan puanlar (kullanıcı → fark).
+
+    Returns:
+        Bu kararın yazdığı puanlar; ``meta_data["trust_deltas"]`` içinde saklanır.
     """
-    if final_status not in (
-        AnomalyStatus.VERIFIED.value,
-        AnomalyStatus.REJECTED.value,
-    ):
-        return
-
-    # Tüm oyları kullanıcılarıyla çek
-    stmt = (
-        select(Verification.user_id, Verification.vote)
-        .where(Verification.anomaly_id == anomaly_id)
-    )
-    result = await db.execute(stmt)
-    votes = result.all()
-
-    # Doğru oy hangi yönde?
-    correct_vote = (
+    right_vote = (
         VerificationVote.CONFIRM.value
         if final_status == AnomalyStatus.VERIFIED.value
         else VerificationVote.DENY.value
     )
-    wrong_vote = (
-        VerificationVote.DENY.value
-        if final_status == AnomalyStatus.VERIFIED.value
-        else VerificationVote.CONFIRM.value
+    votes = (
+        await db.execute(
+            select(Verification.user_id, Verification.vote).where(
+                Verification.anomaly_id == anomaly_id,
+                Verification.vote != VerificationVote.UNCERTAIN.value,
+            )
+        )
+    ).all()
+    earned = {
+        str(user_id): CORRECT_PREDICTION_REWARD if vote == right_vote else -WRONG_PREDICTION_PENALTY
+        for user_id, vote in votes
+    }
+
+    affected = sorted(set(earned) | set(previous))
+    if not affected:
+        return {}
+    users = (
+        (await db.execute(select(User).where(User.id.in_(affected)).order_by(User.id).with_for_update().execution_options(populate_existing=True)))
+        .scalars()
+        .all()
     )
+    applied: Dict[str, float] = {}
+    for user in users:
+        key = str(user.id)
+        before = trust_or_default(user.trust_score) - float(previous.get(key, 0.0))
+        after = min(100.0, max(0.0, before + earned.get(key, 0.0)))
+        user.trust_score = round(after, 2)
+        if key in earned:
+            # Sınıra takılan kısım yazılmaz ki geri alma tam olsun.
+            applied[key] = round(after - before, 2)
 
-    user_ids_correct: list[str] = []
-    user_ids_wrong: list[str] = []
-
-    for row in votes:
-        if row.vote == correct_vote:
-            user_ids_correct.append(str(row.user_id))
-        elif row.vote == wrong_vote:
-            user_ids_wrong.append(str(row.user_id))
-
-    # Doğru tahmin edenler: +0.5 trust
-    if user_ids_correct:
-        for uid in user_ids_correct:
-            user_stmt = select(User).where(User.id == uid)
-            user_result = await db.execute(user_stmt)
-            user = user_result.scalar_one_or_none()
-            if user:
-                user.trust_score = round(
-                    (user.trust_score or 50.0) + CORRECT_PREDICTION_REWARD, 2
-                )
-                user.verified_count = (user.verified_count or 0) + 1
-
-        logger.info(
-            "Trust ödülü verildi: %d kullanıcı (+%.1f) — anomaly=%s status=%s",
-            len(user_ids_correct),
-            CORRECT_PREDICTION_REWARD,
-            anomaly_id,
-            final_status,
-        )
-
-    # Yanlış tahmin edenler: -0.1 trust (yumuşak ceza)
-    if user_ids_wrong:
-        for uid in user_ids_wrong:
-            user_stmt = select(User).where(User.id == uid)
-            user_result = await db.execute(user_stmt)
-            user = user_result.scalar_one_or_none()
-            if user:
-                user.trust_score = round(
-                    max(0.0, (user.trust_score or 50.0) - WRONG_PREDICTION_PENALTY),
-                    2,
-                )
-
-        logger.info(
-            "Trust cezası verildi: %d kullanıcı (-%.1f) — anomaly=%s status=%s",
-            len(user_ids_wrong),
-            WRONG_PREDICTION_PENALTY,
-            anomaly_id,
-            final_status,
-        )
+    logger.info(
+        "Güven puanları güncellendi: %d kullanıcı, anomaly=%s status=%s", len(users), anomaly_id, final_status
+    )
+    return applied
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -502,14 +365,14 @@ async def _update_voter_trust_scores(
         "Her kullanıcı bir anomali için tek oy verebilir; mevcut oy değiştirilebilir. "
         "Oy sonrası güven skoru otomatik güncellenir. Eşik aşıldığında anomali "
         "durumu otomatik olarak VERIFIED veya REJECTED olarak değişir. "
-        "Trusted verifier (trust_score > 4.0) oyları 2× ağırlıkla sayılır."
+        "Güvenilir doğrulayıcı (trust_score > 55) oyları 2× ağırlıkla sayılır."
     ),
     response_description="Kaydedilen oy bilgisi ve güncellenmiş anomali durumu",
     tags=["verifications"],
 )
 async def verify_anomaly(
-    anomaly_id: str,
     body: VerifyRequest,
+    anomaly_id: str = Depends(valid_anomaly_id),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VerifyResponse:
@@ -526,9 +389,9 @@ async def verify_anomaly(
     """
 
     # --- Anomali varlık kontrolü ---
-    anomaly_stmt = select(Anomaly).where(Anomaly.id == anomaly_id)
-    anomaly_result = await db.execute(anomaly_stmt)
-    anomaly = anomaly_result.scalar_one_or_none()
+    # Satır kilidi aynı bulguya gelen oyları sıraya sokar: çift tıklama iki kayıt, eşzamanlı oylar
+    # birbirinin puanını ezen iki hesap üretemez.
+    anomaly = await lock_anomaly(db, anomaly_id)
 
     if anomaly is None:
         raise HTTPException(
@@ -585,6 +448,10 @@ async def verify_anomaly(
             body.vote.value,
         )
         verification_id = str(new_vote.id)
+        current_user.verified_count = (current_user.verified_count or 0) + 1
+
+    # Oturum autoflush'suz: yazılmazsa istatistik sorgusu değiştirilen oyun eski halini sayar.
+    await db.flush()
 
     # --- Ağırlıklı oy istatistiklerini hesapla ---
     vote_stats = await _compute_weighted_votes(anomaly_id, db)
@@ -628,8 +495,8 @@ async def verify_anomaly(
     tags=["verifications"],
 )
 async def get_verifications(
-    anomaly_id: str,
-    page: int = Query(1, description="Sayfa numarası", ge=1),
+    anomaly_id: str = Depends(valid_anomaly_id),
+    page: int = Query(1, description="Sayfa numarası", ge=1, le=10_000),
     limit: int = Query(50, description="Sayfa başına kayıt", ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ) -> VerificationSummary:
@@ -667,13 +534,8 @@ async def get_verifications(
     )
 
     # --- Base confidence ---
-    base_confidence = anomaly.confidence_score
-    if anomaly.meta_data and isinstance(anomaly.meta_data, dict):
-        base_confidence = anomaly.meta_data.get(
-            "base_confidence", anomaly.confidence_score
-        )
-
-    final_confidence = round(base_confidence + community_score, 2)
+    base_confidence = stored_base_confidence(anomaly.meta_data, anomaly.confidence_score)
+    final_confidence = combine_confidence(base_confidence, community_score)
 
     # --- Doğrulama kayıtları (sayfalanmış, en yeni önce) ---
     offset = (page - 1) * limit
@@ -692,7 +554,7 @@ async def get_verifications(
     for row in verif_rows:
         verif = row[0]       # Verification ORM nesnesi
         username = row[1]    # User.username
-        trust = row[2] or 50.0  # User.trust_score
+        trust = trust_or_default(row[2])  # User.trust_score
 
         is_trusted = trust > TRUSTED_VERIFIER_THRESHOLD
         weight = TRUSTED_VOTE_WEIGHT if is_trusted else NORMAL_VOTE_WEIGHT

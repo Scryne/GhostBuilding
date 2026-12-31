@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import redis.asyncio as redis
 
 # Import configs and DB settings
 from app.config import settings
@@ -18,6 +18,7 @@ from app.utils.logger import configure_logging, get_logger
 # Monitoring & Observability
 from app.utils.sentry import init_sentry
 from app.utils.metrics import metrics_endpoint, set_app_info
+from app.utils.redis_client import close_shared_redis, get_shared_redis
 
 # Security middleware
 from app.middleware.rate_limiter import RateLimitMiddleware
@@ -36,9 +37,6 @@ logger = get_logger(__name__)
 
 # ─── Initialize Sentry error tracking ────────────────────────────────────────
 init_sentry()
-
-# Global redis client variable to cleanly close later
-redis_client = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -66,17 +64,17 @@ async def lifespan(app: FastAPI):
     # Set Prometheus app info
     set_app_info(version=settings.VERSION, environment=settings.ENVIRONMENT)
 
-    global redis_client
+    if settings.is_production and settings.ENABLE_PROMETHEUS and not settings.METRICS_TOKEN:
+        logger.warning("metrics_open", reason="METRICS_TOKEN yok: /metrics dış ağa açıksa herkes okur")
+    if settings.is_production and "*" in settings.ALLOWED_ORIGINS:
+        logger.warning("cors_open", reason="ALLOWED_ORIGINS ön yüz adresiyle sınırlanmalı")
+
     try:
-        redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
-        # Verify redis connection
-        await redis_client.ping()
-        # Store in app.state for router access (avoids per-request connection creation)
-        app.state.redis = redis_client
+        await get_shared_redis().ping()
         logger.info("redis_connected")
     except Exception as e:
+        # Uygulama yine açılır: hız sınırı ve token iptali geçici olarak devre dışı kalır, /health söyler.
         logger.error("redis_connection_failed", error=str(e))
-        app.state.redis = None
 
     # Yield control to the application
     yield
@@ -85,9 +83,8 @@ async def lifespan(app: FastAPI):
     logger.info("app_shutting_down")
 
     # Close Redis Connection
-    if redis_client:
-        await redis_client.aclose()
-        logger.info("redis_disconnected")
+    await close_shared_redis()
+    logger.info("redis_disconnected")
 
     # Dispose SQLAlchemy Async Engine
     logger.info("db_pool_disposing")
@@ -134,7 +131,8 @@ app.add_middleware(PrometheusMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
-    allow_credentials=True,
+    # Kimlik Authorization başlığıyla taşınır, çerezle değil. Herhangi bir kökene çerezli istek izni verilmez.
+    allow_credentials="*" not in settings.ALLOWED_ORIGINS,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     expose_headers=["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After", "X-Request-ID"],

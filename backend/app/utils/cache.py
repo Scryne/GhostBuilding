@@ -74,9 +74,12 @@ async def invalidate_pattern(pattern: str):
     if not redis_client:
         return
     # Use SCAN for better memory performance in production instead of KEYS
-    cursor = "0"
-    while cursor != 0:
+    cursor = 0
+    while True:
         cursor, keys = await redis_client.scan(cursor=cursor, match=pattern, count=100)
         if keys:
             await redis_client.delete(*keys)
             _record_cache_metric("delete")
+        # İmleç 0'a dönünce tarama biter (sunucu int ya da metin döndürebilir).
+        if int(cursor) == 0:
+            break

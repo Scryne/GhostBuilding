@@ -17,7 +17,7 @@ import logging
 import os
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -53,31 +53,41 @@ CENSORSHIP_LIKELY: float = 70.0     # > 70: "Muhtemelen sansürlü"
 CENSORSHIP_HIGH: float = 90.0       # > 90: "Yüksek ihtimalle sansürlü"
 
 # Sağlayıcı karşılaştırma eşikleri
-PROVIDER_BLUR_DEVIATION_FACTOR: float = 2.0  # Ortalamadan 2x sapma = şüpheli
+PROVIDER_BLUR_DEVIATION_FACTOR: float = 2.0  # diğerlerinin ortalaması 2 katından çok = şüpheli
+PROVIDER_BLUR_MIN_SOURCES: int = 3           # bu kural ancak iki bağımsız tanıkla anlamlı
 PROVIDER_MIN_SCORE_DIFF: float = 30.0        # Minimum anlamlı fark
 
-# Taban dağılımı (scripts/calibrate_diff.py, sıradan 40 konum, z=16, Esri + MapTiler):
-# sansür skoru ortanca 0, p90 15.5, p99 20 (= en yüksek değer; n=40 küçük, p99 ≈ maks).
-# Kural skorları kaba basamaklar olduğu için ham skor "olasılık" değildir; anomali puanı
-# tabana göre verilir.
-CENSORSHIP_BASELINE_P90: float = 15.5
-CENSORSHIP_BASELINE_P99: float = 20.0
+# Kaynak sayısına göre sansür skorunun taban dağılımı (p90, p99); ölçüm scripts/calibrate_diff.py,
+# z=16: iki kaynak (Esri + MapTiler) sıradan 40 konum, üç kaynak (+ IGN) sıradan 20 Fransız konumu.
+# Üç kaynakta fazladan iki kural etkin olduğu için dağılım farklıdır; eskiden iki kaynaklı taban
+# üç kaynaklı konumlara da uygulanıyordu. Kural skorları kaba basamaklardır: ham skor "olasılık"
+# değildir, anomali puanı tabana göre verilir.
+CENSORSHIP_BASELINES: dict[int, tuple[float, float]] = {
+    # p90 = p99: basamaklı skorda sıradan konumların onda birinden çoğu tam 20 alıyor. Bu durumda
+    # 20'ye kadar puan 0, üstü doğrudan 50'nin üstüdür (ara bölge yok).
+    2: (20.0, 20.0),
+    3: (21.0, 58.35),
+}
 
 
-def censorship_to_score(censorship_score: float) -> float:
+def censorship_baseline(provider_count: int) -> tuple[float, float]:
+    """Kaynak sayısı için (p90, p99); ölçülmemiş sayı en yakın ölçülene düşer."""
+    nearest = min(CENSORSHIP_BASELINES, key=lambda n: abs(n - provider_count))
+    return CENSORSHIP_BASELINES[nearest]
+
+
+def censorship_to_score(censorship_score: float, provider_count: int = 2) -> float:
     """Ham sansür skorunu taban dağılımına göre 0–100 anomali puanına çevirir.
 
     Taban p90'a kadar 0, p90→p99 arası 0→50, p99→100 arası 50→100 (doğrusal).
     """
-    if censorship_score <= CENSORSHIP_BASELINE_P90:
+    p90, p99 = censorship_baseline(provider_count)
+    if censorship_score <= p90:
         return 0.0
-    if censorship_score <= CENSORSHIP_BASELINE_P99:
-        return 50.0 * (censorship_score - CENSORSHIP_BASELINE_P90) / (
-            CENSORSHIP_BASELINE_P99 - CENSORSHIP_BASELINE_P90
-        )
-    return min(100.0, 50.0 + 50.0 * (censorship_score - CENSORSHIP_BASELINE_P99) / (
-        100.0 - CENSORSHIP_BASELINE_P99
-    ))
+    if censorship_score <= p99:
+        return 50.0 * (censorship_score - p90) / (p99 - p90)
+    return min(100.0, 50.0 + 50.0 * (censorship_score - p99) / (100.0 - p99))
+
 
 # Varsayılan grid boyutu
 DEFAULT_GRID_SIZE: int = 8
@@ -718,7 +728,7 @@ class BlurDetector:
         sansür olasılığı yüksektir.
 
         Sansür skoru kuralları:
-          - Bir sağlayıcı diğerlerinden 2x+ daha bulanık: +30 puan
+          - 3+ kaynakta, biri diğerlerinden 2x+ daha bulanık: +30 puan
           - FFT'de düşük geçiş anomalisi: +25 puan
           - Bölgesel anomali tespit edildi: +20 puan
           - Şiddetli bulanıklık seviyesi: +15 puan
@@ -859,34 +869,22 @@ class BlurDetector:
         if len(provider_infos) < 2:
             return 0.0, ["Karşılaştırma için en az iki kaynak gerekir."]
 
-        # Laplacian skorlarının ortalaması ve std'si
-        all_laps = list(laplacian_scores.values())
-        mean_lap = float(np.mean(all_laps))
-        std_lap = float(np.std(all_laps))
-
-        # --- Kural 1: Bir sağlayıcı diğerlerinden çok daha bulanık ---
-        for info in provider_infos:
-            if std_lap > 0 and mean_lap > 0:
-                # Z-skoru ile sapma kontrolü
-                z_score = (mean_lap - info.laplacian_var) / std_lap
-                if z_score > PROVIDER_BLUR_DEVIATION_FACTOR:
-                    # Bu sağlayıcının skoru ortalamanın çok altında
-                    other_scores = [
-                        v for k, v in laplacian_scores.items()
-                        if k != info.provider
-                    ]
-                    other_mean = float(np.mean(other_scores))
-
-                    if other_mean > 0:
-                        ratio = info.laplacian_var / other_mean
-                        if ratio < 0.5:
-                            score += 30.0
-                            reasons.append(
-                                f"{provider_name(info.provider)} keskinliği diğer "
-                                f"kaynakların yarısından az (Laplacian varyansı "
-                                f"{tr_decimal(info.laplacian_var)}, diğerleri ortalama "
-                                f"{tr_decimal(other_mean)}) · +30"
-                            )
+        # --- Kural 1: Bir kaynak diğerlerinin yarısından az keskin ---
+        # Yalnız üç ve daha çok kaynakta: iki kaynakta "diğerleri" tek bir mozaiktir ve kaynakların
+        # yerel çözünürlüğü zaten farklıdır (sıradan konumların üçte birinden çoğunda oran 0,5'in altında).
+        # Eski koşul ayrıca z-skoru > 2 istiyordu; n kaynakta z en çok √(n−1) olduğundan kural hiç
+        # çalışmıyordu.
+        if len(provider_infos) >= PROVIDER_BLUR_MIN_SOURCES:
+            info = min(provider_infos, key=lambda p: p.laplacian_var)  # yalnız en bulanık kaynak
+            other_mean = float(np.mean([v for k, v in laplacian_scores.items() if k != info.provider]))
+            if other_mean > 0 and info.laplacian_var * PROVIDER_BLUR_DEVIATION_FACTOR < other_mean:
+                score += 30.0
+                reasons.append(
+                    f"{provider_name(info.provider)} keskinliği diğer "
+                    f"kaynakların yarısından az (Laplacian varyansı "
+                    f"{tr_decimal(info.laplacian_var)}, diğerleri ortalama "
+                    f"{tr_decimal(other_mean)}) · +30"
+                )
 
         # --- Kural 2: FFT'de düşük geçiş anomalisi ---
         for name, fft in fft_results.items():
@@ -1085,7 +1083,7 @@ class BlurVisualizer:
         Returns:
             Benzersiz dosya adı.
         """
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         unique_id = uuid.uuid4().hex[:8]
         return f"{prefix}_{timestamp}_{unique_id}.{ext}"
 

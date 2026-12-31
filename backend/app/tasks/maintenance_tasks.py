@@ -12,14 +12,23 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set, Tuple
 
 from celery.utils.log import get_task_logger
 
+from app.tasks.async_bridge import run_async as _run_async
 from app.tasks.celery_app import celery_app
 from app.config import settings
+from app.services.community import (
+    base_confidence,
+    community_score,
+    compute_weighted_votes,
+    final_confidence,
+)
 
 logger = get_task_logger(__name__)
 
@@ -49,6 +58,71 @@ def _get_sync_engine():
 # Task: cleanup_old_images
 # ---------------------------------------------------------------------------
 
+# Yeni yazılmış ama kaydı henüz kesinleşmemiş dosya silinmesin.
+ORPHAN_MIN_AGE_S = 24 * 3600
+# Tek bir ülke karesi yüzlerce MB olabilir; önbellek toplamı bununla sınırlanır.
+ML_CACHE_MAX_BYTES = 2 * 1024**3
+
+
+def _remove(files: Iterable[Path]) -> Tuple[int, int]:
+    count = size = 0
+    for path in files:
+        length = path.stat().st_size
+        path.unlink()
+        count += 1
+        size += length
+    return count, size
+
+
+def _referenced_media() -> Set[str]:
+    """Veritabanının gösterdiği bütün karo dosya adları (kanıt karoları + Wayback kareleri)."""
+    from sqlalchemy import text
+
+    engine = _get_sync_engine()
+    try:
+        with engine.connect() as conn:
+            urls = conn.execute(
+                text("""
+                    SELECT image_url FROM anomaly_images
+                    UNION ALL
+                    SELECT snap->>'image_url'
+                    FROM anomalies, jsonb_array_elements(meta_data->'history'->'snapshots') AS snap
+                    WHERE jsonb_typeof(meta_data->'history'->'snapshots') = 'array'
+                """)
+            ).scalars().all()
+    finally:
+        engine.dispose()
+    return {Path(url).name for url in urls if url}
+
+
+def _sweep_orphan_media() -> Tuple[int, int]:
+    root = Path(settings.STORAGE_ROOT) / "anomaly_images"
+    if not root.exists():
+        return 0, 0
+    # Dosya listesi sorgudan ÖNCE alınır: arada yazılan yeni karo sahipsiz sanılmaz.
+    cutoff = time.time() - ORPHAN_MIN_AGE_S
+    old = [p for p in root.glob("*.png") if p.stat().st_mtime < cutoff]
+    keep = _referenced_media() if old else set()
+    return _remove(p for p in old if p.name not in keep)
+
+
+def _sweep_blur_results() -> Tuple[int, int]:
+    cutoff = time.time() - ORPHAN_MIN_AGE_S
+    root = Path(settings.STORAGE_ROOT) / "blur_results"
+    return _remove(p for p in list(root.glob("blur_heatmap_*.png")) if p.stat().st_mtime < cutoff)
+
+
+def _sweep_ml_cache() -> Tuple[int, int]:
+    root = Path(settings.STORAGE_ROOT) / "ml_footprints"
+    cutoff = time.time() - ORPHAN_MIN_AGE_S
+    doomed = [p for p in root.glob("*.part") if p.stat().st_mtime < cutoff]  # yarım kalmış indirmeler
+    kept = 0
+    for path in sorted(root.glob("*.csv.gz"), key=lambda p: p.stat().st_mtime, reverse=True):
+        kept += path.stat().st_size
+        if kept > ML_CACHE_MAX_BYTES:
+            doomed.append(path)
+    return _remove(doomed)
+
 
 @celery_app.task(
     name="app.tasks.maintenance_tasks.cleanup_old_images",
@@ -60,8 +134,10 @@ def cleanup_old_images(max_age_days: int = 30) -> Dict[str, Any]:
     """
     Belirtilen günden eski tile ve uydu görüntülerini siler.
 
-    Yerel dosya sistemindeki data/satellite/ altında tarih bazlı klasörleri
-    kontrol eder ve max_age_days'ten eski olanları temizler.
+    - ``satellite/<tarih>/``: max_age_days'ten eski klasörler
+    - ``anomaly_images/``: hiçbir kaydın göstermediği, bir günden eski kanıt karoları
+    - ``blur_results/``: motorun eskiden her taramada yazdığı, hiçbir yerde gösterilmeyen haritalar
+    - ``ml_footprints/``: önbellek tavanı aşılınca en uzun süredir kullanılmayan dosyalar
 
     Args:
         max_age_days: Maksimum yaş (gün). Varsayılan 30.
@@ -85,18 +161,22 @@ def cleanup_old_images(max_age_days: int = 30) -> Dict[str, Any]:
     freed_bytes = 0
     errors: List[str] = []
 
-    if not storage_root.exists():
-        logger.info("Depolama dizini mevcut değil: %s", storage_root)
-        return {
-            "deleted_dirs": 0,
-            "deleted_files": 0,
-            "freed_bytes": 0,
-            "errors": [],
-        }
+    for label, sweep in (
+        ("kanıt karoları", _sweep_orphan_media),
+        ("bulanıklık haritaları", _sweep_blur_results),
+        ("bina izi önbelleği", _sweep_ml_cache),
+    ):
+        try:
+            count, size = sweep()
+            deleted_files += count
+            freed_bytes += size
+        except Exception as exc:
+            logger.error("Temizlik hatası (%s): %s", label, exc)
+            errors.append(f"{label}: {exc}")
 
     try:
         # satellite/{date}/ klasörlerini tara
-        for date_dir in sorted(storage_root.iterdir()):
+        for date_dir in sorted(storage_root.iterdir()) if storage_root.exists() else []:
             if not date_dir.is_dir():
                 continue
 
@@ -294,6 +374,40 @@ def cleanup_expired_cache() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+async def _rescore_all() -> List[Tuple[float, float]]:
+    """Her bulgu için (eski puan, yeni puan). Kayıtlar tek tek kilitlenir; oylama beklemez."""
+    from sqlalchemy import select
+
+    from app.db.meta import lock_anomaly
+    from app.db.session import AsyncSessionLocal
+    from app.models.anomaly import Anomaly
+
+    pairs: List[Tuple[float, float]] = []
+    async with AsyncSessionLocal() as session:
+        ids = (await session.execute(select(Anomaly.id).where(Anomaly.status != "REJECTED"))).scalars().all()
+        await session.rollback()
+        for anomaly_id in ids:
+            anomaly = await lock_anomaly(session, anomaly_id)
+            if anomaly is None:
+                await session.rollback()
+                continue
+            votes = await compute_weighted_votes(str(anomaly_id), session)
+            before = float(anomaly.confidence_score or 0.0)
+            base = base_confidence(anomaly.meta_data, before)
+            community = community_score(votes["total_effective"], votes["confirm_ratio"])
+            after = final_confidence(base, community)
+            if abs(after - before) > 0.01:
+                anomaly.confidence_score = after
+            anomaly.meta_data = {
+                **(anomaly.meta_data or {}),
+                "base_confidence": base,
+                "community_score": community,
+            }
+            pairs.append((before, after))
+            await session.commit()
+    return pairs
+
+
 @celery_app.task(
     name="app.tasks.maintenance_tasks.recalculate_confidence_scores",
     max_retries=3,
@@ -302,16 +416,10 @@ def cleanup_expired_cache() -> Dict[str, Any]:
 )
 def recalculate_confidence_scores() -> Dict[str, Any]:
     """
-    Tüm anomalilerin güven skorlarını yeniden hesaplar.
+    Reddedilmemiş bulguların puanını tabandan yeniden kurar: motorun son ölçümü + topluluk katkısı.
 
-    Doğrulama (verification) verisi, sağlayıcı sayısı ve
-    tespit yöntemi çeşitliliğine göre skoru günceller.
-
-    Skor hesaplama kuralları:
-    - Birden fazla sağlayıcıda tespit: +15 puan
-    - Hassas yapı tespiti: +10 puan
-    - Community doğrulama: CONFIRM +20, DENY -30, UNCERTAIN +5
-    - Birden fazla tespit yöntemi: +10 puan
+    Oy ucuyla aynı kural kullanılır (services/community.py). Eskiden kaynak ve yöntem sayısına göre
+    30'dan başlayan ayrı bir formül vardı; bir kez çalışması bütün kalibre puanları bozardı.
 
     Returns:
         Güncelleme sonuç sözlüğü:
@@ -322,120 +430,16 @@ def recalculate_confidence_scores() -> Dict[str, Any]:
     """
     logger.info("Güven skoru yeniden hesaplanıyor")
 
-    engine = _get_sync_engine()
     updated_count = 0
     total_count = 0
     score_sum_before = 0.0
     score_sum_after = 0.0
 
-    try:
-        from sqlalchemy import text
-
-        with engine.connect() as conn:
-            # Tüm anomalileri çek
-            rows = conn.execute(
-                text("""
-                    SELECT
-                        a.id,
-                        a.confidence_score,
-                        a.source_providers,
-                        a.detection_methods,
-                        a.category,
-                        COALESCE(
-                            (SELECT COUNT(*)
-                             FROM verifications v
-                             WHERE v.anomaly_id = a.id AND v.vote = 'CONFIRM'),
-                            0
-                        ) AS confirm_count,
-                        COALESCE(
-                            (SELECT COUNT(*)
-                             FROM verifications v
-                             WHERE v.anomaly_id = a.id AND v.vote = 'DENY'),
-                            0
-                        ) AS deny_count,
-                        COALESCE(
-                            (SELECT COUNT(*)
-                             FROM verifications v
-                             WHERE v.anomaly_id = a.id AND v.vote = 'UNCERTAIN'),
-                            0
-                        ) AS uncertain_count
-                    FROM anomalies a
-                    WHERE a.status != 'REJECTED'
-                """)
-            ).fetchall()
-
-            total_count = len(rows)
-
-            for row in rows:
-                anomaly_id = row[0]
-                old_score = float(row[1] or 0.0)
-                source_providers = row[2] or []
-                detection_methods = row[3] or []
-                category = row[4] or ""
-                confirm_count = int(row[5])
-                deny_count = int(row[6])
-                uncertain_count = int(row[7])
-
-                score_sum_before += old_score
-
-                # --- Skor hesapla ---
-                new_score = 30.0  # Baz skor
-
-                # Sağlayıcı çeşitliliği
-                provider_count = (
-                    len(source_providers)
-                    if isinstance(source_providers, list)
-                    else 1
-                )
-                if provider_count >= 2:
-                    new_score += 15.0
-                if provider_count >= 3:
-                    new_score += 10.0
-
-                # Hassas yapı bonusu
-                if category in ("HIDDEN_STRUCTURE", "CENSORED_AREA"):
-                    new_score += 10.0
-
-                # Tespit yöntemi çeşitliliği
-                method_count = (
-                    len(detection_methods)
-                    if isinstance(detection_methods, list)
-                    else 1
-                )
-                if method_count >= 2:
-                    new_score += 10.0
-
-                # Community doğrulama
-                new_score += confirm_count * 20.0
-                new_score -= deny_count * 30.0
-                new_score += uncertain_count * 5.0
-
-                # Sınırlar
-                new_score = max(0.0, min(100.0, new_score))
-
-                score_sum_after += new_score
-
-                # Sadece değişiklik varsa güncelle
-                if abs(new_score - old_score) > 0.01:
-                    conn.execute(
-                        text("""
-                            UPDATE anomalies
-                            SET confidence_score = :score,
-                                updated_at = NOW()
-                            WHERE id = :id
-                        """),
-                        {"id": anomaly_id, "score": new_score},
-                    )
-                    updated_count += 1
-
-            conn.commit()
-
-    except Exception as exc:
-        logger.error("Skor hesaplama hatası: %s", exc)
-        raise
-
-    finally:
-        engine.dispose()
+    for before, after in _run_async(_rescore_all()):
+        total_count += 1
+        score_sum_before += before
+        score_sum_after += after
+        updated_count += abs(after - before) > 0.01
 
     avg_before = score_sum_before / total_count if total_count else 0.0
     avg_after = score_sum_after / total_count if total_count else 0.0
@@ -466,12 +470,13 @@ def recalculate_confidence_scores() -> Dict[str, Any]:
 
 
 @celery_app.task(
+    bind=True,
     name="app.tasks.maintenance_tasks.generate_weekly_report",
     max_retries=2,
     default_retry_delay=120,
     acks_late=True,
 )
-def generate_weekly_report() -> Dict[str, Any]:
+def generate_weekly_report(self) -> Dict[str, Any]:
     """
     Haftalık aktivite raporu oluşturur.
 
@@ -614,8 +619,10 @@ def generate_weekly_report() -> Dict[str, Any]:
             ]
 
     except Exception as exc:
+        # Hatalı rapor Redis'e yazılmaz: eskiden sıfırlarla dolu bir "rapor" kaydediliyor, görev de
+        # başarılı görünüyordu.
         logger.error("Haftalık rapor oluşturma hatası: %s", exc)
-        report["error"] = str(exc)
+        raise self.retry(exc=exc) from exc
 
     finally:
         engine.dispose()

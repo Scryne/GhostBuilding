@@ -14,10 +14,11 @@ Kullanım:
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,7 @@ from app.config import settings
 from app.db.session import get_db
 from app.services import email_service
 from app.utils.logger import get_logger
+from app.utils.redis_client import get_shared_redis
 
 logger = get_logger(__name__)
 
@@ -35,53 +37,54 @@ _app_start_time: float = time.time()
 
 
 async def _check_database(db: AsyncSession) -> dict[str, Any]:
-    """PostgreSQL bağlantı kontrolü."""
+    """PostgreSQL bağlantı kontrolü. Hata ayrıntısı yalnız log'a yazılır (bağlantı adresi taşıyabilir)."""
+    start = time.perf_counter()
     try:
-        result = await db.execute(text("SELECT 1"))
-        result.scalar()
-        return {"status": "connected", "latency_ms": None}
+        await asyncio.wait_for(db.execute(text("SELECT 1")), timeout=5)
+        return {"status": "connected", "latency_ms": round((time.perf_counter() - start) * 1000, 2)}
     except Exception as e:
         logger.error("health_check_db_failed", error=str(e))
-        return {"status": "disconnected", "error": str(e)}
+        return {"status": "disconnected", "error": type(e).__name__}
 
 
 async def _check_redis() -> dict[str, Any]:
     """Redis bağlantı kontrolü."""
+    start = time.perf_counter()
     try:
-        import redis.asyncio as aioredis
-
-        client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
-        start = time.perf_counter()
-        await client.ping()
-        latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        await client.aclose()
-        return {"status": "connected", "latency_ms": latency_ms}
+        await get_shared_redis().ping()
+        return {"status": "connected", "latency_ms": round((time.perf_counter() - start) * 1000, 2)}
     except Exception as e:
         logger.error("health_check_redis_failed", error=str(e))
-        return {"status": "disconnected", "error": str(e)}
+        return {"status": "disconnected", "error": type(e).__name__}
+
+
+# İşçi yoklaması kuyruğa yayın yapıp 1,5 sn yanıt bekler. Uç hız sınırından muaf olduğu için
+# sonuç kısa süre saklanır; peş peşe gelen istekler yeni yoklama başlatmaz.
+CELERY_CHECK_TTL_SECONDS = 15.0
+_celery_cache: tuple[float, dict[str, Any]] | None = None
+_celery_lock = asyncio.Lock()
+
+
+def _ping_workers() -> dict[str, Any]:
+    from app.tasks.celery_app import celery_app
+
+    workers = celery_app.control.inspect(timeout=1.5).ping() or {}
+    return {"status": "running" if workers else "no_workers", "workers": len(workers)}
 
 
 async def _check_celery() -> dict[str, Any]:
-    """Celery worker durumunu kontrol eder."""
-    try:
-        from app.tasks.celery_app import celery_app
-
-        # Inspect ile aktif worker'ları sorgula (timeout: 2 saniye)
-        inspector = celery_app.control.inspect(timeout=2.0)
-        active_workers = inspector.ping()
-
-        if active_workers:
-            worker_names = list(active_workers.keys())
-            return {
-                "status": "running",
-                "workers": len(worker_names),
-                "worker_names": worker_names,
-            }
-        else:
-            return {"status": "no_workers", "workers": 0}
-    except Exception as e:
-        logger.error("health_check_celery_failed", error=str(e))
-        return {"status": "error", "error": str(e)}
+    """Celery worker durumunu kontrol eder (engelleyen çağrı ayrı iş parçacığında)."""
+    global _celery_cache
+    async with _celery_lock:
+        if _celery_cache and time.monotonic() - _celery_cache[0] < CELERY_CHECK_TTL_SECONDS:
+            return _celery_cache[1]
+        try:
+            result = await asyncio.wait_for(asyncio.to_thread(_ping_workers), timeout=5)
+        except Exception as e:
+            logger.error("health_check_celery_failed", error=str(e))
+            result = {"status": "error", "error": type(e).__name__}
+        _celery_cache = (time.monotonic(), result)
+        return result
 
 
 @router.get("/health", tags=["system"])
@@ -100,10 +103,9 @@ async def detailed_health_check(db: AsyncSession = Depends(get_db)) -> dict[str,
             "uptime_seconds": 3600
         }
     """
-    # Paralel olmayan ama güvenli kontroller
-    db_status = await _check_database(db)
-    redis_status = await _check_redis()
-    celery_status = await _check_celery()
+    db_status, redis_status, celery_status = await asyncio.gather(
+        _check_database(db), _check_redis(), _check_celery()
+    )
 
     uptime_seconds = round(time.time() - _app_start_time, 2)
 
@@ -152,9 +154,10 @@ async def liveness_check() -> dict[str, str]:
 
 
 @router.get("/health/readiness", tags=["system"])
-async def readiness_check(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
-    """Readiness check — DB bağlantısı doğrular."""
+async def readiness_check(response: Response, db: AsyncSession = Depends(get_db)) -> dict[str, str]:
+    """Readiness check — DB bağlantısı doğrular. Hazır değilken 503: yük dengeleyici durum koduna bakar."""
     db_check = await _check_database(db)
     if db_check["status"] == "connected":
         return {"status": "ready"}
+    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {"status": "not_ready", "reason": "database_disconnected"}

@@ -19,7 +19,7 @@ Beş kural, her isabet puan katkısıyla birlikte gerekçe olarak yazılır:
 
 | Kural | Katkı |
 |---|---|
-| Bir kaynağın Laplacian varyansı diğerlerinin yarısından az (z-skoru > 2) | +30 |
+| Üç ve daha çok kaynakta, en bulanık kaynağın Laplacian varyansı diğerlerinin ortalamasının yarısından az | +30 |
 | Yalnız bir kaynakta FFT düşük geçiş izi (yüksek frekans kaybı) | +25 |
 | Yalnız bir kaynakta bölgesel bulanıklık anomalisi | +20 |
 | Bir kaynak şiddetli bulanık, en az bir kaynak keskin | +15 |
@@ -33,14 +33,30 @@ Toplam (en fazla 100) ham sansür skorudur.
 
 | Taban | Konum | Fark p90 / p99 | Sansür p90 / p99 |
 |---|---|---|---|
-| 2 kaynak (Esri + MapTiler) | 40 konum, z16 | %80,1 / %87,6 | 15,5 / 20 |
-| 3 kaynak (+ IGN) | 20 Fransız konumu, z16 | %88,8 / %99,0 | 1,5 / 19,1 |
+| 2 kaynak (Esri + MapTiler) | 40 konum, z16 | %81,1 / %83,2 | 20 / 20 |
+| 3 kaynak (+ IGN) | 20 Fransız konumu, z16 | %91,9 / %98,9 | 21 / 58,4 |
 
 Dönüşüm doğrusaldır: taban p90'a kadar 0, p90→p99 arası 0→50, p99→100 arası 50→100. Bir sinyal
 50'yi geçerse sıradan konumların %99'undan sıra dışıdır. Üç kaynakta ölçü üç çiftin en büyüğü olduğu
-için dağılım yukarı kayar; iki kaynaklı eşik orada sıradan konumların ~%15'ini işaretlerdi.
+için dağılım yukarı kayar; iki kaynaklı eşik orada sıradan 20 konumun 5'ini işaretlerdi.
 
-Kalibrasyondan önceki eşikler (%15 / %30) sıradan 40 konumun 39'unu işaretliyordu.
+Kalibrasyondan önceki eşikler (%15 / %30) sıradan 40 konumun 39'unu ve 37'sini aşıyordu.
+
+**2026-12-31 yeniden ölçümü.** Sayılar üç nedenle değişti:
+
+1. Sağlayıcılar mozaiklerini yeniledi: eylüldeki 60 taban konumunun 20'sinde ham fark değişti. Aynı gün
+   yapılan iki ölçüm birebir aynı çıktı, yani oynaklık ölçümden gelmiyor.
+2. "İki kaynaklı" tabandaki Lyon'a IGN de girmişti; betik artık dünya kümesinde yalnız iki kaynağı kullanır.
+3. Sansür puanı da kaynak sayısına göre ayrı tabanla hesaplanıyor. Eskiden iki kaynaklı taban üç kaynaklı
+   konumlara da uygulanıyordu; Île Longue'un "sansürlü alan" bulgusu bundan doğuyordu.
+
+**+30 kuralı.** Eski koşul ayrıca z-skoru > 2 istiyordu; n kaynakta z en çok √(n−1) olduğu için (iki kaynakta 1,
+üçte 1,41) kural hiç çalışmamıştı. İki seçenek ölçüldü: koşulu her kaynak sayısında uygulamak (iki kaynakta
+sıradan konumların üçte birinden çoğunda tetikleniyor, seçilmedi) ve yalnız üç kaynakta uygulamak (seçilen).
+Karar yalnız taban konumlarına bakılarak verildi. Referans sonucu bu seçime bağlı değil: kural tümden kapalı
+kalsaydı da Île Longue (ham 25) üç kaynaklı tabanın p99'unun (32,1) altında kalırdı.
+
+**Sınır.** p99, 40 ve 20 konumdan kestirildiği için neredeyse en yüksek değerdir; eşik kesin değil, kabadır.
 
 Yeniden ölçmek için:
 

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.services.analyzers.blur_detector import BlurDetector  # noqa: E402
 from app.services.analyzers.pixel_diff import PixelDiffAnalyzer  # noqa: E402
-from app.services.tile_fetcher import TileFetcher, imagery_providers  # noqa: E402
+from app.services.tile_fetcher import TileFetcher, TileProvider, imagery_providers  # noqa: E402
 
 # Sıradan, sansür beklenmeyen konumlar: farklı kıtalar, yoğunluklar ve arazi türleri.
 BASELINE_LOCATIONS: list[tuple[str, float, float]] = [
@@ -100,7 +100,9 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[lo] + (ordered[hi] - ordered[lo]) * (k - lo)
 
 
-async def measure(zoom: int, locations: list[tuple[str, float, float]]) -> dict[str, object]:
+async def measure(
+    zoom: int, locations: list[tuple[str, float, float]], *, two_sources: bool
+) -> dict[str, object]:
     if len(imagery_providers()) < 2:
         raise SystemExit("İki uydu kaynağı gerekli (MAPTILER_API_KEY tanımlı mı?).")
     analyzer = PixelDiffAnalyzer()
@@ -109,6 +111,10 @@ async def measure(zoom: int, locations: list[tuple[str, float, float]]) -> dict[
     async with TileFetcher(use_cache=False) as fetcher:
         for name, lat, lng in locations:
             providers = imagery_providers(lat, lng)
+            if two_sources:
+                # Lyon gibi Fransız konumlarında IGN üçüncü kaynak olarak girer ve iki kaynaklı tabanı
+                # üç kaynaklı bir satırla karıştırırdı.
+                providers = [p for p in providers if p in (TileProvider.ESRI, TileProvider.MAPTILER)]
             tiles = await fetcher.fetch_all_providers(lat, lng, zoom, providers=providers)
             if len(tiles) < len(providers):
                 print(f"  atlandı (eksik kaynak): {name}")
@@ -153,7 +159,7 @@ def main() -> None:
                         help="fransa: IGN'in de girdiği üç kaynaklı taban")
     args = parser.parse_args()
     locations = FRANCE_BASELINE if args.bolge == "fransa" else BASELINE_LOCATIONS
-    summary = asyncio.run(measure(args.zoom, locations))
+    summary = asyncio.run(measure(args.zoom, locations, two_sources=args.bolge == "dunya"))
     print(json.dumps({k: v for k, v in summary.items() if k != "rows"}, ensure_ascii=False))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:

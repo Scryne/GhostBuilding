@@ -83,13 +83,24 @@ class TestRateLimiter:
         assert _resolve_client_ip(request) == "192.168.1.100"
 
     def test_resolve_client_ip_forwarded(self):
-        """X-Forwarded-For header'ından IP çözme."""
+        """
+        X-Forwarded-For yalnız güvenilen vekil sayısı kadar, sondan okunur.
+
+        Başlığın başını istemci yazar: eskiden ilk değer alınıyor, her istekte değiştirerek hız
+        sınırı aşılabiliyordu.
+        """
+        from app.config import settings
         from app.middleware.rate_limiter import _resolve_client_ip
 
         request = MagicMock()
-        request.headers = {"X-Forwarded-For": "10.0.0.1, 172.16.0.1"}
+        request.headers = {"X-Forwarded-For": "6.6.6.6, 203.0.113.9"}
         request.client.host = "127.0.0.1"
-        assert _resolve_client_ip(request) == "10.0.0.1"
+        with patch.object(settings, "TRUSTED_PROXY_COUNT", 0):
+            assert _resolve_client_ip(request) == "127.0.0.1"
+        with patch.object(settings, "TRUSTED_PROXY_COUNT", 1):
+            assert _resolve_client_ip(request) == "203.0.113.9"
+        with patch.object(settings, "TRUSTED_PROXY_COUNT", 2):
+            assert _resolve_client_ip(request) == "6.6.6.6"
 
     def test_match_rule_scan(self):
         """Scan endpoint kuralı eşleşmesi."""

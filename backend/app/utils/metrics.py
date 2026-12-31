@@ -23,6 +23,8 @@ Prometheus scraping:
 
 from __future__ import annotations
 
+import hmac
+
 from prometheus_client import (
     Counter,
     Histogram,
@@ -34,6 +36,8 @@ from prometheus_client import (
 )
 from starlette.requests import Request
 from starlette.responses import Response
+
+from app.config import settings
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -80,6 +84,7 @@ anomaly_scan_duration_seconds = Histogram(
 active_scans = Gauge(
     "ghostbuilding_active_scans",
     "Aktif tarama sayısı",
+    multiprocess_mode="livesum",
 )
 
 
@@ -140,7 +145,14 @@ async def metrics_endpoint(request: Request) -> Response:
     Prometheus scraping endpoint'i.
 
     GET /metrics → Prometheus metrikleri (text/plain)
+    ``ENABLE_PROMETHEUS=false`` ise uç yoktur; ``METRICS_TOKEN`` tanımlıysa taşıyıcı token ister.
     """
+    if not settings.ENABLE_PROMETHEUS:
+        return Response(status_code=404)
+    if settings.METRICS_TOKEN:
+        given = request.headers.get("authorization", "")
+        if not hmac.compare_digest(given.encode(), f"Bearer {settings.METRICS_TOKEN}".encode()):
+            return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
     return Response(
         content=generate_latest(REGISTRY),
         media_type=CONTENT_TYPE_LATEST,

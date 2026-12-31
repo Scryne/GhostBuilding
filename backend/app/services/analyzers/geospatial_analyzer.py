@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image
 
+from app.services.tile_fetcher import lat_lng_to_tile
+
 
 logger = logging.getLogger(__name__)
 
@@ -479,19 +481,21 @@ def osm_geometry_to_geo_bbox(geometry: Dict[str, Any]) -> Optional[GeoBBox]:
     """OSM GeoJSON Polygon geometrisinden coğrafi bbox hesaplar.
 
     Args:
-        geometry: GeoJSON Polygon geometrisi.
+        geometry: GeoJSON Polygon ya da MultiPolygon geometrisi (dış halkalar).
 
     Returns:
         GeoBBox veya geçersiz geometride None.
     """
-    if geometry.get("type") != "Polygon":
+    coords = geometry.get("coordinates") or []
+    if geometry.get("type") == "Polygon":
+        ring = list(coords[0]) if coords else []
+    elif geometry.get("type") == "MultiPolygon":
+        ring = [point for polygon in coords if polygon for point in polygon[0]]
+    else:
+        return None
+    if not ring:
         return None
 
-    coords = geometry.get("coordinates", [[]])
-    if not coords or not coords[0]:
-        return None
-
-    ring = coords[0]  # Dış halka
     lngs = [c[0] for c in ring]
     lats = [c[1] for c in ring]
 
@@ -503,43 +507,30 @@ def osm_geometry_to_geo_bbox(geometry: Dict[str, Any]) -> Optional[GeoBBox]:
     )
 
 
-def tile_bbox_from_center(
-    lat: float,
-    lng: float,
-    zoom: int,
-    tile_size: int = 256,
-) -> GeoBBox:
-    """Merkez koordinat ve zoom seviyesinden tile coğrafi bbox hesaplar.
+def tile_bbox_containing(lat: float, lng: float, zoom: int) -> GeoBBox:
+    """Koordinatı içeren karonun gerçek sınırları.
 
-    Slippy map tile standartına göre yaklaşık bbox hesaplar.
-
-    Args:
-        lat: Merkez enlemi.
-        lng: Merkez boylamı.
-        zoom: Harita zoom seviyesi.
-        tile_size: Tile piksel boyutu (varsayılan 256).
-
-    Returns:
-        Tile'ın coğrafi sınırları.
+    İndirilen görüntü koordinatın çevresi değil, onu içeren karodur; koordinat karonun kenarında
+    olabilir. Kutu eskiden koordinat merkezli kuruluyordu: her tespit yarım karoya kadar kayıyor,
+    bütün OSM binaları "hayalet" çıkıyordu.
     """
-    # Bir piksel kaç derece (yaklaşık)
-    meters_per_pixel = (
-        156543.03392 * math.cos(math.radians(lat)) / (2 ** zoom)
-    )
-    half_size_meters = (tile_size / 2) * meters_per_pixel
+    x, y, _ = lat_lng_to_tile(lat, lng, zoom)
+    n = 2 ** zoom
 
-    # Metre → derece dönüşümü
-    lat_offset = half_size_meters / METERS_PER_DEGREE_LAT
-    lng_offset = half_size_meters / (
-        METERS_PER_DEGREE_LAT * math.cos(math.radians(lat))
-    )
+    def lat_of(row: int) -> float:
+        return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / n))))
 
     return GeoBBox(
-        south=lat - lat_offset,
-        west=lng - lng_offset,
-        north=lat + lat_offset,
-        east=lng + lng_offset,
+        south=lat_of(y + 1),
+        west=x / n * 360.0 - 180.0,
+        north=lat_of(y),
+        east=(x + 1) / n * 360.0 - 180.0,
     )
+
+
+def _field(item: Any, name: str, default: Any) -> Any:
+    """``Building`` nesnesinden ya da sözlük temsilinden alan okur."""
+    return item.get(name, default) if isinstance(item, dict) else getattr(item, name, default)
 
 
 # ---------------------------------------------------------------------------
@@ -910,7 +901,14 @@ class GeospatialAnalyzer:
         img_w, img_h = satellite_image.size
 
         # Tile coğrafi sınırları
-        geo_bbox = tile_bbox_from_center(lat, lng, zoom, tile_size=img_w)
+        geo_bbox = tile_bbox_containing(lat, lng, zoom)
+        # OSM sorgusu yarıçapladır; karonun dışındaki binalar görüntüde zaten yoktur.
+        osm_buildings = [
+            b for b, box in zip(osm_buildings, self._extract_osm_bboxes(osm_buildings), strict=True)
+            if box is not None
+            and geo_bbox.south <= box.center_lat <= geo_bbox.north
+            and geo_bbox.west <= box.center_lng <= geo_bbox.east
+        ]
 
         logger.info(
             "Mekansal analiz başlatılıyor: (%.4f, %.4f), zoom=%d, "
@@ -1104,31 +1102,14 @@ class GeospatialAnalyzer:
                 )
 
                 # Bina bilgilerini cikar
-                osm_id = osm_b.get("osm_id", 0)
-                if hasattr(osm_b, "osm_id"):
-                    osm_id = osm_b.osm_id
-
-                osm_type = osm_b.get("osm_type", "way")
-                if hasattr(osm_b, "osm_type"):
-                    osm_type = osm_b.osm_type
-
-                building_type = osm_b.get("building_type", "unknown")
-                if hasattr(osm_b, "building_type"):
-                    building_type = osm_b.building_type
-
-                centroid = osm_b.get("centroid", (0.0, 0.0))
-                if hasattr(osm_b, "centroid"):
-                    centroid = osm_b.centroid
-                elif isinstance(centroid, dict):
+                osm_id = _field(osm_b, "osm_id", 0)
+                osm_type = _field(osm_b, "osm_type", "way")
+                building_type = _field(osm_b, "building_type", "unknown")
+                centroid = _field(osm_b, "centroid", (0.0, 0.0))
+                if isinstance(centroid, dict):
                     centroid = (centroid.get("lat", 0.0), centroid.get("lng", 0.0))
-
-                area_m2 = osm_b.get("area_m2", 0.0)
-                if hasattr(osm_b, "area_m2"):
-                    area_m2 = osm_b.area_m2
-
-                is_sensitive = osm_b.get("is_sensitive", False)
-                if hasattr(osm_b, "is_sensitive"):
-                    is_sensitive = osm_b.is_sensitive
+                area_m2 = _field(osm_b, "area_m2", 0.0)
+                is_sensitive = _field(osm_b, "is_sensitive", False)
 
                 reason = self._ghost_reason(best_iou, is_sensitive, area_m2)
 

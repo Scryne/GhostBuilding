@@ -27,6 +27,7 @@ import logging
 import math
 import os
 import time
+import uuid
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -142,17 +143,21 @@ def _cache_dir() -> Path:
 
 async def _download(client: Any, url: str, target: Path) -> Path:
     """Akışla indirir; yarım dosya bırakmaz (geçici ad + rename)."""
-    tmp = target.with_suffix(target.suffix + ".part")
+    # Ad işçiye özgüdür: aynı dosyayı iki görev birden indirirse birbirinin yarısını bozmasın.
+    tmp = target.with_suffix(f"{target.suffix}.{uuid.uuid4().hex[:8]}.part")
     size = 0
-    async with client.stream("GET", url) as resp:
-        resp.raise_for_status()
-        with open(tmp, "wb") as fh:
-            async for chunk in resp.aiter_bytes(1 << 20):
-                size += len(chunk)
-                if size > DOSYA_TAVANI:
-                    raise RuntimeError(f"ML dosyası tavanı aştı ({DOSYA_TAVANI} bayt): {url}")
-                fh.write(chunk)
-    os.replace(tmp, target)
+    try:
+        async with client.stream("GET", url) as resp:
+            resp.raise_for_status()
+            with open(tmp, "wb") as fh:
+                async for chunk in resp.aiter_bytes(1 << 20):
+                    size += len(chunk)
+                    if size > DOSYA_TAVANI:
+                        raise RuntimeError(f"ML dosyası tavanı aştı ({DOSYA_TAVANI} bayt): {url}")
+                    fh.write(chunk)
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
     return target
 
 
@@ -165,7 +170,9 @@ async def _index_csv(client: Any) -> str:
 
 async def _ml_file(client: Any, url: str) -> Path:
     path = _cache_dir() / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".csv.gz")
-    if not path.exists():
+    if path.exists():
+        os.utime(path)  # bakım görevi en uzun süredir kullanılmayanı siler
+    else:
         await _download(client, url, path)
     return path
 
@@ -205,7 +212,11 @@ async def build_ml_evidence(
         "rule": {"osm_min": OSM_ESIK, "ml_share_max": ML_PAY_ESIK},
         "baseline": {"false_alarms": 0, "baseline_n": 49, "reference_hits": 5, "reference_n": 12},
     }
-    client = http_client or httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True)
+    client = http_client or httpx.AsyncClient(
+        timeout=httpx.Timeout(120.0, connect=15.0),
+        follow_redirects=True,
+        headers={"User-Agent": settings.HTTP_USER_AGENT},
+    )
     try:
         urls = urls_for_quadkey(await _index_csv(client), qk)
         if not urls:
@@ -238,6 +249,7 @@ async def store_anomaly_ml_footprints(anomaly_id: str) -> Dict[str, Any]:
     """Kanıtı üretip ``meta_data["ml_footprints"]``'e yazar (Celery görevi çağırır)."""
     from sqlalchemy import select
 
+    from app.db.meta import merge_meta
     from app.db.session import AsyncSessionLocal
     from app.models.anomaly import Anomaly
 
@@ -254,9 +266,6 @@ async def store_anomaly_ml_footprints(anomaly_id: str) -> Dict[str, Any]:
         evidence = {"status": "failed", "generated_at": datetime.now(timezone.utc).isoformat()}
 
     async with AsyncSessionLocal() as session:
-        anomaly = (await session.execute(select(Anomaly).where(Anomaly.id == anomaly_id))).scalar_one_or_none()
-        if anomaly is None:
+        if not await merge_meta(session, anomaly_id, {"ml_footprints": evidence}):
             return {"status": "missing"}
-        anomaly.meta_data = {**(anomaly.meta_data or {}), "ml_footprints": evidence}
-        await session.commit()
     return evidence

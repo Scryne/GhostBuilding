@@ -9,10 +9,14 @@ Kullanım:
     celery -A app.tasks.celery_app beat --loglevel=info
 """
 
+from typing import Any
+
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import setup_logging
 from kombu import Exchange, Queue
 
+import app.utils.celery_signals  # noqa: F401  (ölçüm dinleyicileri kaydolur)
 from app.config import settings
 
 # ---------------------------------------------------------------------------
@@ -27,6 +31,14 @@ celery_app = Celery("ghostbuilding")
 
 celery_app.conf.broker_url = settings.REDIS_URL
 celery_app.conf.result_backend = settings.REDIS_URL
+# Redis kapalıyken sonuç kaynağı varsayılanda 20 kez, birer saniye arayla denenir. API tarama
+# isteğini o kadar bekletmesin: iki kısa deneme yeter, işçi zaten kendi bağlantısını yeniler.
+celery_app.conf.result_backend_transport_options = {
+    "retry_policy": {"max_retries": 2, "interval_start": 0, "interval_step": 0.2, "interval_max": 0.5},
+}
+celery_app.conf.redis_socket_connect_timeout = 3
+# İşçi açılırken Redis henüz hazır değilse beklesin (compose'da sıra garantisi yok).
+celery_app.conf.broker_connection_retry_on_startup = True
 
 # ---------------------------------------------------------------------------
 # Serializasyon
@@ -87,6 +99,9 @@ celery_app.conf.task_default_routing_key = "default"
 celery_app.conf.task_routes = {
     "app.tasks.scan_tasks.scan_coordinate": {"queue": "scan"},
     "app.tasks.scan_tasks.build_anomaly_history": {"queue": "scan"},
+    "app.tasks.scan_tasks.build_anomaly_ml_footprints": {"queue": "scan"},
+    "app.tasks.scan_tasks._aggregate_batch_results": {"queue": "scan"},
+    "app.tasks.scan_tasks._mark_batch_failed": {"queue": "scan"},
     "app.tasks.scan_tasks.batch_scan_region": {"queue": "scan_batch"},
     "app.tasks.scan_tasks.scan_high_priority_regions": {"queue": "scan"},
     "app.tasks.maintenance_tasks.*": {"queue": "maintenance"},
@@ -124,6 +139,12 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(minute=0, hour=0),
         "options": {"queue": "maintenance"},
     },
+    # Her gün 01:00 UTC: sahipsiz karolar, eski görüntüler, bina izi önbelleği
+    "cleanup-old-images-daily": {
+        "task": "app.tasks.maintenance_tasks.cleanup_old_images",
+        "schedule": crontab(minute=0, hour=1),
+        "options": {"queue": "maintenance"},
+    },
     # Her Pazartesi 03:00 UTC: Haftalık rapor oluştur
     "generate-weekly-report-monday": {
         "task": "app.tasks.maintenance_tasks.generate_weekly_report",
@@ -131,3 +152,11 @@ celery_app.conf.beat_schedule = {
         "options": {"queue": "maintenance"},
     },
 }
+
+
+@setup_logging.connect
+def _configure_worker_logging(**_: Any) -> None:
+    """İşçi de API'nin log biçimini ve sır maskesini kullanır; Celery'nin kendi kurulumu devre dışı."""
+    from app.utils.logger import configure_logging
+
+    configure_logging(environment=settings.ENVIRONMENT, log_level=settings.LOG_LEVEL)

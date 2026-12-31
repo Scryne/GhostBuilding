@@ -60,30 +60,27 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
 
         # ── Content Security Policy ──
+        # Bu sunucu JSON ve PNG döndürür. Geliştirmede açılan /docs ve /redoc sayfaları betiği ve
+        # stili jsDelivr'den alır; üretimde o sayfalar kapalıdır ve hiçbir kaynak yüklenmez.
         if self.is_production:
             csp = (
-                "default-src 'self'; "
-                "script-src 'self'; "
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                "font-src 'self' https://fonts.gstatic.com; "
-                "img-src 'self' data: https://*.openstreetmap.org https://*.google.com "
-                "https://*.bing.com https://*.virtualearth.net blob:; "
-                "connect-src 'self'; "
+                "default-src 'none'; "
+                "img-src 'self'; "
                 "frame-ancestors 'none'; "
-                "base-uri 'self'; "
-                "form-action 'self';"
+                "base-uri 'none'; "
+                "form-action 'none'"
             )
         else:
-            # Dev modunda daha esnek CSP
             csp = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
                 "font-src 'self' https://fonts.gstatic.com; "
-                "img-src * data: blob:; "
-                "connect-src *; "
+                "img-src 'self' data: blob: https:; "
+                "worker-src 'self' blob:; "
+                "connect-src 'self'; "
                 "frame-ancestors 'none'; "
-                "base-uri 'self';"
+                "base-uri 'self'"
             )
         response.headers["Content-Security-Policy"] = csp
 

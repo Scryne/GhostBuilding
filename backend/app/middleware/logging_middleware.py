@@ -13,43 +13,51 @@ Kullanım:
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from typing import Optional
 
+import jwt
+import sentry_sdk
 import structlog
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
+from app.middleware.rate_limiter import _resolve_client_ip
 from app.utils.logger import get_logger
+from app.utils.redaction import redact
 
 logger = get_logger(__name__)
 
 
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _request_id(request: Request) -> str:
+    """Gelen X-Request-ID yalnız güvenli biçimdeyse kullanılır.
+
+    Değer hem log satırına hem yanıt başlığına yazılıyor; süzülmezse istemci log'a satır ya da
+    sınırsız uzunlukta metin sokabilir.
+    """
+    given = request.headers.get("x-request-id", "")
+    return given if _REQUEST_ID.match(given) else str(uuid.uuid4())
+
+
 def _extract_user_id(request: Request) -> Optional[str]:
     """
-    Authorization header'ından user_id çıkarmaya çalışır.
-    JWT decode etmeden sadece claim'den alır (lightweight).
+    Token'daki kullanıcı kimliği, yalnız log bağlamı için (imza doğrulanmaz, yetki vermez).
+    UUID biçiminde değilse yok sayılır: doğrulanmamış metin log'a girmesin.
     """
+    auth_header = request.headers.get("authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return None
     try:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            import json
-            import base64
-
-            token = auth_header.split(" ", 1)[1]
-            # JWT payload kısmını decode et (imza doğrulaması yapmıyoruz — sadece log)
-            payload_b64 = token.split(".")[1]
-            # Base64 padding düzelt
-            padding = 4 - len(payload_b64) % 4
-            if padding != 4:
-                payload_b64 += "=" * padding
-            payload = json.loads(base64.urlsafe_b64decode(payload_b64))
-            return str(payload.get("sub", payload.get("user_id", "anonymous")))
-    except Exception:
-        pass
-    return None
+        payload = jwt.decode(auth_header[7:], options={"verify_signature": False})
+        return str(uuid.UUID(str(payload.get("sub"))))
+    except (jwt.PyJWTError, ValueError):
+        return None
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
@@ -66,7 +74,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
         # Request ID: header'dan al veya yeni oluştur
-        request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
+        request_id = _request_id(request)
 
         # User ID: JWT'den çıkar
         user_id = _extract_user_id(request) or "anonymous"
@@ -86,8 +94,8 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             "request_started",
             method=request.method,
             path=str(request.url.path),
-            query=str(request.url.query) if request.url.query else None,
-            client_ip=request.client.host if request.client else None,
+            query=redact(request.url.query) if request.url.query else None,
+            client_ip=_resolve_client_ip(request),
         )
 
         try:
@@ -102,7 +110,20 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
                 error=str(exc),
                 exc_info=True,
             )
-            raise
+            # Yanıt burada üretilir: en dıştaki hata yakalayıcı CORS'un dışındadır, tarayıcı oradan
+            # dönen 500'ü okuyamaz ve ön yüz "sunucuya ulaşılamadı" derdi.
+            sentry_sdk.capture_exception(exc)
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "detail": {
+                        "error": "internal_error",
+                        "message": "Beklenmeyen bir sunucu hatası oluştu. Lütfen biraz sonra yeniden deneyin.",
+                        "request_id": request_id,
+                    }
+                },
+                headers={"X-Request-ID": request_id},
+            )
 
         # Süre hesapla
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)

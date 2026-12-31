@@ -27,7 +27,8 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -43,6 +44,7 @@ from app.services.auth_service import (
     oauth2_scheme,
     session_revoked,
 )
+from app.services.community import trust_or_default
 from app.utils.sanitizer import validate_safe_string
 
 logger = logging.getLogger(__name__)
@@ -333,6 +335,51 @@ class ProfileUpdateRequest(BaseModel):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Benzersizlik
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _conflict(field: str) -> HTTPException:
+    message = (
+        "Bu email adresi zaten kullanılıyor."
+        if field == "email"
+        else "Bu kullanıcı adı zaten kullanılıyor."
+    )
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"error": f"{field}_already_exists", "message": message},
+    )
+
+
+async def _ensure_available(
+    db: AsyncSession, *, email: Optional[str] = None, username: Optional[str] = None
+) -> None:
+    """Adres ve kullanıcı adı boşta mı. Ad harf büyüklüğüne bakmadan kıyaslanır: "Admin" ile "admin" aynı kişidir."""
+    if email is not None:
+        taken = await db.execute(select(User.id).where(User.email == email).limit(1))
+        if taken.first() is not None:
+            raise _conflict("email")
+    if username is not None:
+        taken = await db.execute(
+            select(User.id).where(func.lower(User.username) == username.lower()).limit(1)
+        )
+        if taken.first() is not None:
+            raise _conflict("username")
+
+
+async def _commit_unique(db: AsyncSession) -> None:
+    """Kontrol ile yazma arasında aynı ad alınmış olabilir; veritabanı reddi 500 değil 409'dur."""
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        # Kısıt adı: Postgres "ix_users_email", SQLite "users.email"
+        detail = str(exc.orig).lower()
+        taken = "email" if "users_email" in detail or "users.email" in detail else "username"
+        raise _conflict(taken) from exc
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # ENDPOINT: POST /auth/register — Kayıt
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -368,32 +415,10 @@ async def register(
     # Şifre kurallarını doğrula
     auth_service.validate_password(body.password)
 
-    # Email benzersizlik kontrolü
-    email_stmt = select(User).where(User.email == body.email.lower())
-    email_result = await db.execute(email_stmt)
-    if email_result.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": "email_already_exists",
-                "message": "Bu email adresi zaten kullanılıyor.",
-            },
-        )
-
-    # Kullanıcı adı benzersizlik kontrolü
-    username_stmt = select(User).where(User.username == body.username)
-    username_result = await db.execute(username_stmt)
-    if username_result.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": "username_already_exists",
-                "message": "Bu kullanıcı adı zaten kullanılıyor.",
-            },
-        )
+    await _ensure_available(db, email=body.email.lower(), username=body.username)
 
     # Şifreyi hash'le
-    hashed = auth_service.hash_password(body.password)
+    hashed = await auth_service.hash_password_async(body.password)
 
     # Yeni kullanıcı oluştur
     new_user = User(
@@ -406,7 +431,7 @@ async def register(
     )
 
     db.add(new_user)
-    await db.commit()
+    await _commit_unique(db)
     await db.refresh(new_user)
 
     # E-posta doğrulama — yanıtı SMTP'ye bekletmemek için arka planda
@@ -697,12 +722,14 @@ async def reset_password(
     # Kurallar token'dan SONRA: geçersiz bağlantıya şifre kuralı hatası gösterilmesin
     auth_service.validate_password(body.new_password)
 
+    new_hash = await auth_service.hash_password_async(body.new_password)
+
     # Koşullu güncelleme: iki eşzamanlı istekten yalnızca biri sürümü ilerletebilir
     result = await db.execute(
         update(User)
         .where(User.id == user.id, User.session_version == current_version)
         .values(
-            hashed_password=auth_service.hash_password(body.new_password),
+            hashed_password=new_hash,
             session_version=current_version + 1,
             is_verified=True,
         )
@@ -764,8 +791,11 @@ async def login(
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
-    if user is None:
-        # Kullanıcı bulunamadı — yine de brute force kaydet
+    # Şifre her durumda doğrulanır (hesap yoksa sahte hash'e karşı); süre ve yanıt hesabın
+    # varlığını ele vermez. Devre dışı bilgisi yalnız şifreyi bilene söylenir.
+    if not await auth_service.verify_password_async(
+        body.password, getattr(user, "hashed_password", None)
+    ):
         await auth_service.record_failed_attempt(email_lower)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -777,36 +807,13 @@ async def login(
         )
 
     # Hesap aktiflik kontrolü
-    if hasattr(user, "is_active") and not user.is_active:
+    if not getattr(user, "is_active", True):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "error": "account_disabled",
                 "message": "Hesabınız devre dışı bırakılmış. Yönetici ile iletişime geçin.",
             },
-        )
-
-    # Şifre doğrulama
-    if not hasattr(user, "hashed_password") or not user.hashed_password:
-        await auth_service.record_failed_attempt(email_lower)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "error": "invalid_credentials",
-                "message": "Email veya şifre hatalı.",
-            },
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if not auth_service.verify_password(body.password, user.hashed_password):
-        await auth_service.record_failed_attempt(email_lower)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "error": "invalid_credentials",
-                "message": "Email veya şifre hatalı.",
-            },
-            headers={"WWW-Authenticate": "Bearer"},
         )
 
     # Başarılı giriş — brute force sayacını sıfırla
@@ -1012,7 +1019,7 @@ async def get_me(
         email=current_user.email,
         username=current_user.username,
         role=current_user.role,
-        trust_score=current_user.trust_score or 50.0,
+        trust_score=trust_or_default(current_user.trust_score),
         verified_count=current_user.verified_count or 0,
         submitted_count=current_user.submitted_count or 0,
         is_active=getattr(current_user, "is_active", True),
@@ -1113,20 +1120,9 @@ async def update_me(
 
     # Kullanıcı adı güncelleme
     if body.username is not None and body.username != current_user.username:
-        # Benzersizlik kontrolü
-        check_stmt = select(User).where(
-            User.username == body.username,
-            User.id != current_user.id,
-        )
-        check_result = await db.execute(check_stmt)
-        if check_result.scalar_one_or_none() is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "error": "username_already_exists",
-                    "message": "Bu kullanıcı adı zaten kullanılıyor.",
-                },
-            )
+        # Kendi adının yalnız harf büyüklüğünü değiştirebilir
+        if body.username.lower() != current_user.username.lower():
+            await _ensure_available(db, username=body.username)
         current_user.username = body.username
         updated = True
 
@@ -1151,11 +1147,12 @@ async def update_me(
                 },
             )
 
-        if not auth_service.verify_password(
+        if not await auth_service.verify_password_async(
             body.current_password, current_user.hashed_password
         ):
+            # 401 değil: oturum geçerli, yanlış olan form alanı. İstemci 401'i oturum bitti sayar.
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
                     "error": "invalid_current_password",
                     "message": "Mevcut şifreniz hatalı.",
@@ -1166,7 +1163,7 @@ async def update_me(
         auth_service.validate_password(body.new_password)
 
         # Yeni şifreyi hash'le
-        current_user.hashed_password = auth_service.hash_password(body.new_password)
+        current_user.hashed_password = await auth_service.hash_password_async(body.new_password)
         # Şifre değişince, sıfırlamadaki gibi eski oturumların hepsi düşer.
         current_user.session_version = int(current_user.session_version or 0) + 1
         updated = True
@@ -1180,7 +1177,7 @@ async def update_me(
             },
         )
 
-    await db.commit()
+    await _commit_unique(db)
     await db.refresh(current_user)
 
     logger.info("Profil güncellendi: user_id=%s", current_user.id)
@@ -1190,7 +1187,7 @@ async def update_me(
         email=current_user.email,
         username=current_user.username,
         role=current_user.role,
-        trust_score=current_user.trust_score or 50.0,
+        trust_score=trust_or_default(current_user.trust_score),
         verified_count=current_user.verified_count or 0,
         submitted_count=current_user.submitted_count or 0,
         is_active=getattr(current_user, "is_active", True),

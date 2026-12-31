@@ -14,7 +14,6 @@ Kullanım:
 
 from __future__ import annotations
 
-import os
 from typing import Optional
 
 from app.config import settings
@@ -32,7 +31,7 @@ def init_sentry() -> None:
         SENTRY_TRACES_SAMPLE_RATE: Performance tracing sample oranı (0.0 - 1.0)
         SENTRY_PROFILES_SAMPLE_RATE: Profiling sample oranı (0.0 - 1.0)
     """
-    dsn = os.getenv("SENTRY_DSN", "")
+    dsn = settings.SENTRY_DSN
     if not dsn:
         logger.info("sentry_disabled", reason="SENTRY_DSN not configured")
         return
@@ -47,8 +46,8 @@ def init_sentry() -> None:
         from sentry_sdk.integrations.logging import LoggingIntegration
 
         environment = settings.ENVIRONMENT
-        traces_sample_rate = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
-        profiles_sample_rate = float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))
+        traces_sample_rate = settings.SENTRY_TRACES_SAMPLE_RATE
+        profiles_sample_rate = settings.SENTRY_PROFILES_SAMPLE_RATE
 
         sentry_sdk.init(
             dsn=dsn,

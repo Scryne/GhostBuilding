@@ -15,11 +15,10 @@ import io
 import json
 import logging
 import os
-import random
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import httpx
 from PIL import Image
@@ -69,13 +68,7 @@ function evaluatePixel(sample) {
 }
 """
 
-USER_AGENTS: List[str] = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4) AppleWebKit/605.1.15 "
-    "(KHTML, like Gecko) Version/17.4 Safari/605.1.15",
-    "Mozilla/5.0 (X11; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0",
-]
+USER_AGENT: str = settings.HTTP_USER_AGENT
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +240,7 @@ class _ImageStorage:
             "date": date.isoformat(),
             "image_size": image.size,
             "file_size_bytes": len(img_bytes),
-            "saved_at": datetime.utcnow().isoformat(),
+            "saved_at": datetime.now(timezone.utc).isoformat(),
             **metadata,
         }
         meta_bytes = json.dumps(full_metadata, indent=2, ensure_ascii=False).encode("utf-8")
@@ -474,7 +467,7 @@ class SentinelFetcher:
             date_from = date.strftime("%Y-%m-%dT00:00:00Z")
             date_to = date.strftime("%Y-%m-%dT23:59:59Z")
         else:
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             date_from = (now - timedelta(days=30)).strftime("%Y-%m-%dT00:00:00Z")
             date_to = now.strftime("%Y-%m-%dT23:59:59Z")
 
@@ -641,13 +634,14 @@ class NASAGIBSFetcher:
         # Tile boyutu: 512×512 piksel
         # Her zoom'da grid boyutu farklı
 
-        # Basitleştirilmiş hesaplama:
-        # Toplam derece aralığı: lng=360, lat=180
-        n_tiles_x = 2 ** (zoom + 1)  # lng yönünde
-        n_tiles_y = 2 ** zoom  # lat yönünde
+        # Karo kenarı zoom 0'da 288°'dir (0,5625°/piksel × 512) ve her adımda yarılanır; matris
+        # 360°'ye tam bölünmez. Eski ikinin kuvveti hesabı yanlış karoyu istiyordu.
+        limits = NASAGIBSFetcher.TILE_MATRIX_LIMITS[zoom]
+        n_tiles_x, n_tiles_y = limits["matrix_width"], limits["matrix_height"]
+        tile_deg = 288.0 / 2 ** zoom
 
-        col = int((lng + 180.0) / 360.0 * n_tiles_x)
-        row = int((90.0 - lat) / 180.0 * n_tiles_y)
+        col = int((lng + 180.0) / tile_deg)
+        row = int((90.0 - lat) / tile_deg)
 
         col = max(0, min(col, n_tiles_x - 1))
         row = max(0, min(row, n_tiles_y - 1))
@@ -698,16 +692,16 @@ class NASAGIBSFetcher:
 
         # Tarih (GIBS formatı: YYYY-MM-DD)
         if date is None:
-            date = datetime.utcnow() - timedelta(days=1)
+            date = datetime.now(timezone.utc) - timedelta(days=1)
         date_str = date.strftime("%Y-%m-%d")
 
         col, row = self._lat_lng_to_gibs_tile(lat, lng, zoom)
 
         # WMTS KVP URL oluştur
         url = (
-            f"{GIBS_WMTS_BASE}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
+            f"{GIBS_WMTS_BASE}/wmts.cgi?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
             f"&LAYER={GIBS_LAYER}"
-            f"&STYLE="
+            f"&STYLE=default"
             f"&TILEMATRIXSET={GIBS_TILE_MATRIX_SET}"
             f"&TILEMATRIX={zoom}"
             f"&TILEROW={row}"
@@ -725,7 +719,7 @@ class NASAGIBSFetcher:
 
             response = await self._client.get(
                 url,
-                headers={"User-Agent": random.choice(USER_AGENTS)},
+                headers={"User-Agent": USER_AGENT},
             )
             response.raise_for_status()
 
@@ -813,7 +807,7 @@ async def fetch_best_available(
     result_image: Optional[Image.Image] = None
     source: str = "unknown"
     metadata: Dict[str, Any] = {}
-    used_date = date or datetime.utcnow()
+    used_date = date or datetime.now(timezone.utc)
 
     # --- 1. Sentinel Hub dene ---
     sentinel = SentinelFetcher()

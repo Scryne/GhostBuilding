@@ -11,23 +11,27 @@ OpenAPI dokümantasyonu eksiksiz olarak tanımlanmıştır.
 
 from __future__ import annotations
 
-import json
+import asyncio
 import base64
+import csv
 import io
+import json
 import logging
+import math
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import Any, Dict, Generic, List, Optional, TypeVar
+from typing import Any, Dict, Generic, List, Optional, Tuple, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, ConfigDict, field_validator
-from sqlalchemy import func, text, case, select, and_
+from sqlalchemy import func, text, case, select, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 # Tarama üçüncü taraf karo sunucularına ve projenin MapTiler kotasına istek atar:
 # yalnız giriş yapmış kullanıcılar başlatabilir.
 from app.services.auth_service import get_current_user
+from app.db.meta import merge_meta
 from app.db.session import get_db
 from app.models.anomaly import Anomaly
 from app.models.anomaly_image import AnomalyImage
@@ -35,6 +39,10 @@ from app.models.verification import Verification
 from app.models.enums import (
     VerificationVote,
 )
+from app.routers.deps import valid_anomaly_id
+from app.services.tile_fetcher import provider_name
+from app.tasks.publish import enqueue
+from app.utils.redis_client import get_shared_redis
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +134,9 @@ class AnomalyImageSchema(BaseModel):
     id: str = Field(..., description="Görüntü UUID")
     provider: str = Field(..., description="Görüntü kaynağı", examples=["ESRI"])
     image_url: str = Field(..., description="Görüntü erişim URL'si")
-    captured_at: Optional[datetime] = Field(None, description="Yakalama zamanı")
+    captured_at: Optional[datetime] = Field(
+        None, description="Karonun indirildiği zaman; uydunun çekim tarihi kaynaklardan gelmez"
+    )
     zoom_level: Optional[int] = Field(None, description="Zoom seviyesi")
     tile_x: Optional[int] = Field(None, description="Tile X koordinatı")
     tile_y: Optional[int] = Field(None, description="Tile Y koordinatı")
@@ -288,6 +298,16 @@ class ScanResponse(BaseModel):
 
     task_id: str = Field(..., description="Celery görev ID'si")
     estimated_seconds: int = Field(..., description="Tahmini tamamlanma süresi (saniye)")
+    analysis_zoom: int = Field(
+        16, description="Karşılaştırmanın yapıldığı zoom; istekteki zoom ne olursa olsun sabittir"
+    )
+    radius_applied: bool = Field(
+        False,
+        description=(
+            "Yarıçap bu kurulumda taramayı genişletiyor mu. Bina dedektörü kapalıyken tarama, "
+            "merkezi içeren tek karoyu karşılaştırır; yarıçap yalnız OSM bina sorgusunda kullanılır."
+        ),
+    )
     status_url: str = Field(..., description="Görev durumu sorgulama URL'si")
 
 
@@ -470,6 +490,13 @@ def _split_csv(value: Optional[str]) -> List[str]:
     return [part.strip().upper() for part in value.split(",") if part.strip()]
 
 
+def _public_meta(meta_data: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Kullanıcı başına güven puanı farkları iç kayıttır, yanıtta gösterilmez."""
+    if not meta_data:
+        return meta_data
+    return {k: v for k, v in meta_data.items() if k != "trust_deltas"}
+
+
 def _location_label(meta_data: Optional[Dict[str, Any]]) -> Optional[str]:
     """Kayıttaki okunur konum adı (referans taraması tesis adını yazar)."""
     if not meta_data:
@@ -479,60 +506,107 @@ def _location_label(meta_data: Optional[Dict[str, Any]]) -> Optional[str]:
 
 
 async def _get_redis_client():
-    """Async Redis client döndürür (app.state.redis fallback ile)."""
-    import redis.asyncio as aioredis
-
-    return aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+    """Paylaşılan async Redis client'ı döndürür (kapatılmaz)."""
+    return get_shared_redis()
 
 
-async def _get_redis_from_request(request: Request):
-    """Request'ten paylaşılan Redis client'ı alır, yoksa yeni oluşturur."""
-    redis_client = getattr(request.app.state, "redis", None)
-    if redis_client:
-        return redis_client
-    return await _get_redis_client()
+SCAN_USER_PREFIX = "ratelimit:scan:user:"
+# Dedektörsüz tek karo taraması için bildirilen süre (ölçüm: docs/denetim-2026-12-30.md).
+SCAN_ESTIMATE_SECONDS = 20
 
 
-async def _check_rate_limit(request: Request) -> None:
+async def _take_scan_slot(user_id: str) -> None:
     """
-    IP başına saatte 5 istek sınırı uygular.
+    Hesap başına saatlik tarama hakkından bir tane kullanır (IP sınırı ara katmandadır).
 
-    Rate limit aşıldığında HTTP 429 döndürür.
-
-    Args:
-        request: FastAPI Request nesnesi.
+    Sayaç tek komutla artırılır; eskiden önce okunup sonra artırılıyordu ve aynı anda gelen
+    istekler sınırı birlikte geçiyordu. Ayrıca IP ile sayıldığı için aynı vekilin arkasındaki
+    herkes tek hakkı paylaşıyordu.
 
     Raises:
-        HTTPException: Rate limit aşıldığında (429).
+        HTTPException: Hak dolduğunda (429).
     """
-    client_ip = request.client.host if request.client else "unknown"
-    rate_key = f"ratelimit:scan:{client_ip}"
-
+    limit = settings.RATE_LIMIT_SCAN_PER_USER_PER_HOUR
+    key = f"{SCAN_USER_PREFIX}{user_id}"
     try:
-        r = await _get_redis_from_request(request)
-        current = await r.get(rate_key)
-
-        if current is not None and int(current) >= 5:
-            ttl = await r.ttl(rate_key)
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail={
-                    "error": "Rate limit exceeded",
-                    "message": "IP başına saatte en fazla 5 tarama isteği gönderilebilir.",
-                    "retry_after_seconds": max(ttl, 0),
-                },
-            )
-
+        r = await _get_redis_client()
         pipe = r.pipeline()
-        pipe.incr(rate_key)
-        pipe.expire(rate_key, 3600)  # 1 saat TTL
-        await pipe.execute()
-
-    except HTTPException:
-        raise
+        pipe.incr(key)
+        pipe.expire(key, 3600, nx=True)
+        used = int((await pipe.execute())[0])
+        ttl = int(await r.ttl(key)) if used > limit else 0
     except Exception as exc:
         # Redis bağlantı hatası durumunda isteği engelleme — grace mode
-        logger.warning("Rate limit kontrolü başarısız (grace): %s", exc)
+        logger.warning("Tarama hakkı kontrolü başarısız (grace): %s", exc)
+        return
+
+    if used > limit:
+        retry_after = max(ttl, 1)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "error": "Rate limit exceeded",
+                "message": f"Saatte en fazla {limit} tarama başlatabilirsiniz.",
+                "retry_after_seconds": retry_after,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+async def _return_scan_slot(user_id: str) -> None:
+    """Başlatılamayan tarama haktan düşmez."""
+    try:
+        r = await _get_redis_client()
+        await r.decr(f"{SCAN_USER_PREFIX}{user_id}")
+    except Exception as exc:
+        logger.warning("Tarama hakkı iade edilemedi: %s", exc)
+
+
+def _parse_bbox(value: Optional[str]) -> Optional[Tuple[float, float, float, float]]:
+    """``"batı,güney,doğu,kuzey"`` → sayılar. Batı doğudan büyükse kutu 180. meridyeni aşar."""
+    if not value:
+        return None
+    try:
+        west, south, east, north = (float(part) for part in value.split(","))
+    except ValueError:
+        west = south = east = north = math.nan
+    if not (-180 <= west <= 180 and -180 <= east <= 180 and -90 <= south < north <= 90):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="bbox 'batı,güney,doğu,kuzey' biçiminde olmalı (ör. 26.0,36.0,45.0,42.0).",
+        )
+    return west, south, east, north
+
+
+def _filters(
+    *,
+    min_confidence: float,
+    category: Optional[str],
+    status_filter: Optional[str],
+    bbox: Optional[str] = None,
+) -> list:
+    """Liste ve dışa aktarma aynı süzgeçleri uygular."""
+    conditions: list = [Anomaly.confidence_score >= min_confidence]
+    # Virgülle ayrılmış liste kabul edilir ("PENDING,VERIFIED").
+    if categories := _split_csv(category):
+        conditions.append(Anomaly.category.in_(categories))
+    if statuses := _split_csv(status_filter):
+        conditions.append(Anomaly.status.in_(statuses))
+    if box := _parse_bbox(bbox):
+        west, south, east, north = box
+        conditions.append(Anomaly.lat.between(south, north))
+        if west <= east:
+            conditions.append(Anomaly.lng.between(west, east))
+        else:
+            conditions.append(or_(Anomaly.lng >= west, Anomaly.lng <= east))
+    return conditions
+
+
+def _csv_cell(value: Any) -> Any:
+    """Hesap tablosu ``= + - @`` ile başlayan metni formül sayıp çalıştırır; başına kesme konur."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -573,7 +647,12 @@ async def list_anomalies(
         description="Sıralama: newest (en yeni) | confidence (en yüksek puan)",
         pattern="^(newest|confidence)$",
     ),
-    page: int = Query(1, description="Sayfa numarası", ge=1),
+    bbox: Optional[str] = Query(
+        None,
+        description="Görünen harita kutusu: batı,güney,doğu,kuzey (batı > doğu ise 180. meridyeni aşar)",
+        examples=["26.0,36.0,45.0,42.0"],
+    ),
+    page: int = Query(1, description="Sayfa numarası", ge=1, le=10_000),
     limit: int = Query(20, description="Sayfa başına kayıt sayısı", ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[AnomalyListItem]:
@@ -590,30 +669,17 @@ async def list_anomalies(
       gibi durumlara göre filtrelenir.
     """
 
-    # --- Filtre koşulları ---
-    conditions: list = []
-
-    # Güven skoru filtresi
-    conditions.append(Anomaly.confidence_score >= min_confidence)
-
-    # Kategori / durum filtresi — virgülle ayrılmış liste kabul edilir ("PENDING,VERIFIED").
-    # Eskiden tek değerle eşitlik aranıyordu; arayüz liste gönderdiği için Keşfet hep boştu.
-    categories = _split_csv(category)
-    if categories:
-        conditions.append(Anomaly.category.in_(categories))
-
-    statuses = _split_csv(status_filter)
-    if statuses:
-        conditions.append(Anomaly.status.in_(statuses))
+    conditions = _filters(
+        min_confidence=min_confidence, category=category, status_filter=status_filter, bbox=bbox
+    )
 
     # Mekansal filtre — PostGIS ST_DWithin
     if lat is not None and lng is not None:
         # radius_km → metre cevir; ST_DWithin geography modunda metre kullanır
         radius_m = radius_km * 1000.0
         point_wkt = f"SRID=4326;POINT({lng} {lat})"
-        from geoalchemy2 import Geography
         spatial_filter = func.ST_DWithin(
-            Anomaly.geom.cast(Geography),
+            func.geography(Anomaly.geom),  # ix_anomalies_geography ile birebir aynı ifade
             func.ST_GeographyFromText(point_wkt),
             radius_m,
         )
@@ -634,10 +700,13 @@ async def list_anomalies(
         select(Anomaly)
         .options(selectinload(Anomaly.images))
         .where(and_(*conditions))
+        # Kimlik eşitliği bozar: aynı tarama birden çok kaydı aynı anla yazar, sırasız kalırsa
+        # sayfalar arasında kayıt tekrarlanır ya da hiç görünmez.
         .order_by(
             Anomaly.confidence_score.desc().nullslast()
             if sort == "confidence"
-            else Anomaly.detected_at.desc().nullslast()
+            else Anomaly.detected_at.desc().nullslast(),
+            Anomaly.id,
         )
         .offset(offset)
         .limit(limit)
@@ -649,9 +718,10 @@ async def list_anomalies(
     # Thumbnail: ilk ilişkili görüntü URL'si
     items: List[AnomalyListItem] = []
     for row in rows:
-        thumbnail = None
-        if row.images:
-            thumbnail = row.images[0].image_url if row.images else None
+        # Sabit bir seçim: bulanık işaretli karo varsa o, yoksa sağlayıcı adına göre ilk. İlişkinin
+        # sırası veritabanına kalırsa aynı bulgunun küçük resmi istekten isteğe değişir.
+        images = sorted(row.images, key=lambda img: (not img.is_blurred, img.provider))
+        thumbnail = images[0].image_url if images else None
 
         items.append(
             AnomalyListItem(
@@ -699,6 +769,7 @@ async def export_anomalies(
     category: Optional[str] = Query(None, description="Kategori filtresi"),
     min_confidence: float = Query(0.0, description="Minimum güven skoru", ge=0, le=100),
     status_filter: Optional[str] = Query(None, alias="status", description="Durum filtresi"),
+    bbox: Optional[str] = Query(None, description="batı,güney,doğu,kuzey"),
     limit: int = Query(1000, description="Maksimum kayıt sayısı", ge=1, le=10000),
     db: AsyncSession = Depends(get_db),
 ):
@@ -709,20 +780,15 @@ async def export_anomalies(
     - **CSV**: `Content-Disposition: attachment` ile dosya olarak indirilir.
     """
     from fastapi.responses import StreamingResponse
-    import io
-    import csv
 
-    # Filtre koşulları
-    conditions = [Anomaly.confidence_score >= min_confidence]
-    if category:
-        conditions.append(Anomaly.category == category)
-    if status_filter:
-        conditions.append(Anomaly.status == status_filter)
+    conditions = _filters(
+        min_confidence=min_confidence, category=category, status_filter=status_filter, bbox=bbox
+    )
 
     stmt = (
         select(Anomaly)
         .where(and_(*conditions))
-        .order_by(Anomaly.detected_at.desc().nullslast())
+        .order_by(Anomaly.detected_at.desc().nullslast(), Anomaly.id)
         .limit(limit)
     )
     result = await db.execute(stmt)
@@ -739,16 +805,16 @@ async def export_anomalies(
         for row in rows:
             writer.writerow([
                 str(row.id), row.lat, row.lng, row.category,
-                row.confidence_score, row.title or "", row.status,
+                row.confidence_score, _csv_cell(row.title or ""), row.status,
                 row.detected_at.isoformat() if row.detected_at else "",
                 ",".join(row.source_providers or []),
                 ",".join(row.detection_methods or []),
             ])
 
-        output.seek(0)
+        # BOM: Excel UTF-8'i ancak böyle tanır, yoksa Türkçe harfler bozulur.
         return StreamingResponse(
-            iter([output.getvalue()]),
-            media_type="text/csv",
+            iter(["\ufeff" + output.getvalue()]),
+            media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": "attachment; filename=ghostbuilding_anomalies.csv",
             },
@@ -841,7 +907,7 @@ async def get_anomaly_stats(
     # --- Top-10 (en yüksek güven skoru) ---
     top_stmt = (
         select(Anomaly)
-        .order_by(Anomaly.confidence_score.desc())
+        .order_by(Anomaly.confidence_score.desc().nullslast(), Anomaly.id)
         .limit(10)
     )
     top_result = await db.execute(top_stmt)
@@ -965,8 +1031,8 @@ async def compare_tiles(
         logger.error("Tile karşılaştırma — indirme hatası: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Tile indirme sırasında hata oluştu: {str(exc)}",
-        )
+            detail="Uydu karoları indirilemedi. Biraz sonra yeniden deneyin.",
+        ) from exc
 
     # Pixel-diff skorları hesapla
     diff_scores: Dict[str, float] = {}
@@ -1042,7 +1108,8 @@ async def compare_tiles(
     summary="Anomali taraması başlat",
     description=(
         "Belirtilen koordinat ve yarıçapta yeni bir anomali taraması başlatır. "
-        "Celery arka plan görevi olarak çalışır. IP başına saatte 5 istek limiti uygulanır."
+        "Celery arka plan görevi olarak çalışır. Hesap başına saatte 5, IP başına saatte 10 istek "
+        "sınırı uygulanır. Kuyruk erişilemezse 503 döner ve hak iade edilir."
     ),
     response_description="Başlatılan görevin ID'si, tahmini süre ve durum sorgulama URL'si",
     tags=["anomalies"],
@@ -1056,15 +1123,12 @@ async def start_scan(
     """
     Yeni bir anomali taraması başlatır.
 
-    - **Rate Limit**: IP başına saatte en fazla 5 istek.
+    - **Rate Limit**: Hesap başına saatte en fazla 5 istek (IP sınırı ara katmanda).
     - **Celery Task**: `scan_coordinate` görevi arka planda başlatılır.
     - Tahmini süre radius ve zoom'a göre hesaplanır.
     """
 
-    # Rate limiting kontrolü
-    await _check_rate_limit(request)
-
-    # Yarıçap sınır kontrolü
+    # Yarıçap sınır kontrolü (haktan düşmeden önce)
     radius = body.radius_km or 5.0
     if radius > settings.MAX_SCAN_RADIUS_KM:
         raise HTTPException(
@@ -1072,10 +1136,15 @@ async def start_scan(
             detail=f"Maksimum tarama yarıçapı {settings.MAX_SCAN_RADIUS_KM} km'dir.",
         )
 
-    from app.models.scan_job import ScanJob
+    user_id = str(current_user.id)
+    await _take_scan_slot(user_id)
 
-    scan_job_id = uuid.uuid4()
-    scan_job_str = str(scan_job_id)
+    from app.models.scan_job import ScanJob
+    from app.tasks.scan_tasks import scan_coordinate
+
+    # Görev kimliği ile ScanJob kimliği aynıdır: sonuç kaydı Redis'ten silinse de durum
+    # veritabanından okunabilir, uydurma kimlik ise 404 alır.
+    scan_job_str = str(uuid.uuid4())
     scan_job = ScanJob(
         id=scan_job_str,
         status="PENDING",
@@ -1088,34 +1157,44 @@ async def start_scan(
     current_user.submitted_count = (current_user.submitted_count or 0) + 1
     await db.commit()
 
-    # Celery görevi başlat
-    from app.tasks.scan_tasks import scan_coordinate
-
-    task = scan_coordinate.apply_async(
-        kwargs={
-            "lat": body.lat,
-            "lng": body.lng,
-            "zoom": body.zoom or 15,
-            "radius_km": radius,
-            "scan_job_id": scan_job_str,
-        },
-        queue="scan",
-    )
-
-    # Tahmini süre (basit heuristik)
-    estimated = int(30 + radius * 8 + (body.zoom or 15) * 2)
-
-    status_url = f"/api/v1/anomalies/scan/{task.id}/status"
+    try:
+        await enqueue(
+            scan_coordinate,
+            task_id=scan_job_str,
+            lat=body.lat,
+            lng=body.lng,
+            zoom=body.zoom or 15,
+            radius_km=radius,
+            scan_job_id=scan_job_str,
+        )
+    except Exception as exc:
+        logger.error("Tarama kuyruğa atılamadı: %s", exc)
+        scan_job.status = "FAILED"
+        scan_job.completed_at = datetime.now(timezone.utc)
+        current_user.submitted_count = max(0, (current_user.submitted_count or 1) - 1)
+        await db.commit()
+        await _return_scan_slot(user_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error": "scan_queue_unavailable",
+                "message": "Tarama kuyruğuna ulaşılamadı. Hakkınızdan düşülmedi, biraz sonra yeniden deneyin.",
+            },
+        ) from exc
 
     logger.info(
         "Tarama başlatıldı: task_id=%s lat=%.4f lng=%.4f radius=%.1fkm",
-        task.id, body.lat, body.lng, radius,
+        scan_job_str, body.lat, body.lng, radius,
     )
 
+    detector_on = bool(settings.BUILDING_DETECTOR_WEIGHTS)
     return ScanResponse(
-        task_id=task.id,
-        estimated_seconds=estimated,
-        status_url=status_url,
+        task_id=scan_job_str,
+        # Dedektör kapalıyken tek karo karşılaştırılır; açıkken OSM sorgusu yarıçapla büyür.
+        estimated_seconds=int(30 + radius * 8) if detector_on else SCAN_ESTIMATE_SECONDS,
+        status_url=f"/api/v1/anomalies/scan/{scan_job_str}/status",
+        analysis_zoom=settings.ANALYSIS_ZOOM,
+        radius_applied=detector_on,
     )
 
 
@@ -1135,24 +1214,31 @@ async def start_scan(
     response_description="Görev durumu, ilerleme ve sonuçlar",
     tags=["anomalies"],
 )
-async def get_scan_status(task_id: str) -> ScanStatusResponse:
+async def get_scan_status(task_id: str, db: AsyncSession = Depends(get_db)) -> ScanStatusResponse:
     """
     Celery görev durumunu sorgular.
 
     İlerleme verileri Redis'ten okunur (`scan:progress:{task_id}`).
-    Celery result backend'den nihai durum kontrol edilir.
+    Celery result backend'den nihai durum kontrol edilir; orada kayıt yoksa ScanJob'a bakılır.
 
     Dönen durum değerleri:
     - **pending**: Görev henüz başlamadı
     - **running**: Görev çalışıyor
     - **complete**: Görev tamamlandı
     - **failed**: Görev başarısız oldu
+
+    Hiç var olmamış ya da kaydı silinmiş görev 404 döner; eskiden sonsuza dek "pending" görünüyordu.
     """
     from app.tasks.celery_app import celery_app
 
-    # Celery görev durumu
-    async_result = celery_app.AsyncResult(task_id)
-    celery_state = async_result.state  # PENDING, STARTED, SUCCESS, FAILURE, etc.
+    not_found = HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"error": "scan_not_found", "message": "Bu tarama bulunamadı ya da kaydı silinmiş."},
+    )
+    try:
+        task_id = str(uuid.UUID(task_id))
+    except ValueError as exc:
+        raise not_found from exc
 
     # Durum eşleşmesi
     STATUS_MAP = {
@@ -1165,6 +1251,16 @@ async def get_scan_status(task_id: str) -> ScanStatusResponse:
         "FAILURE": "failed",
         "REVOKED": "failed",
     }
+
+    def read_celery() -> Tuple[str, Any]:
+        result = celery_app.AsyncResult(task_id)
+        return result.state, result.result
+
+    try:
+        celery_state, task_result = await asyncio.wait_for(asyncio.to_thread(read_celery), timeout=6)
+    except Exception as exc:
+        logger.warning("Görev durumu okunamadı (%s): %s", task_id, exc)
+        celery_state, task_result = "PENDING", None
     mapped_status = STATUS_MAP.get(celery_state, "pending")
 
     # Redis ilerleme verisi
@@ -1176,7 +1272,6 @@ async def get_scan_status(task_id: str) -> ScanStatusResponse:
     try:
         r = await _get_redis_client()
         progress_raw = await r.get(f"scan:progress:{task_id}")
-
         if progress_raw:
             progress_data = json.loads(progress_raw)
             progress_percent = progress_data.get("percent")
@@ -1188,25 +1283,33 @@ async def get_scan_status(task_id: str) -> ScanStatusResponse:
                 progress_percent = 0
 
             # Extra verilerden anomali sayısı
-            extra = progress_data.get("extra", {})
-            if extra and "anomaly_count" in extra:
-                anomaly_count = extra["anomaly_count"]
-
+            extra = progress_data.get("extra") or {}
+            anomaly_count = extra.get("anomaly_count")
     except Exception as exc:
         logger.warning("Redis ilerleme okuma hatası: %s", exc)
 
+    # Celery bilmediği görevi de PENDING sayar: gerçek mi diye ScanJob kaydına bakılır.
+    if celery_state == "PENDING" and progress_percent is None:
+        from app.models.scan_job import ScanJob
+
+        job = (await db.execute(select(ScanJob).where(ScanJob.id == task_id))).scalar_one_or_none()
+        if job is None:
+            raise not_found
+        mapped_status = {"RUNNING": "running", "COMPLETED": "complete", "FAILED": "failed"}.get(
+            job.status, "pending"
+        )
+        anomaly_count = job.anomaly_count if mapped_status == "complete" else None
+
     # Tamamlandıysa sonuç verisini kontrol et
-    if mapped_status == "complete" and async_result.result:
-        task_result = async_result.result
-        if isinstance(task_result, dict):
-            anomalies = task_result.get("anomalies", [])
-            anomaly_count = len(anomalies)
-            # Yalnız veritabanına yazılmış bulgular: kimliksiz aday açılabilir bir adres değildir.
-            anomaly_urls = [
-                f"/api/v1/anomalies/{a['id']}"
-                for a in anomalies
-                if isinstance(a, dict) and a.get("id")
-            ]
+    if mapped_status == "complete" and isinstance(task_result, dict):
+        anomalies = task_result.get("anomalies", [])
+        anomaly_count = len(anomalies)
+        # Yalnız veritabanına yazılmış bulgular: kimliksiz aday açılabilir bir adres değildir.
+        anomaly_urls = [
+            f"/api/v1/anomalies/{a['id']}"
+            for a in anomalies
+            if isinstance(a, dict) and a.get("id")
+        ]
 
     return ScanStatusResponse(
         task_id=task_id,
@@ -1235,7 +1338,7 @@ async def get_scan_status(task_id: str) -> ScanStatusResponse:
     tags=["anomalies"],
 )
 async def get_anomaly_detail(
-    anomaly_id: str,
+    anomaly_id: str = Depends(valid_anomaly_id),
     db: AsyncSession = Depends(get_db),
 ) -> AnomalyDetail:
     """
@@ -1263,7 +1366,7 @@ async def get_anomaly_detail(
     img_stmt = (
         select(AnomalyImage)
         .where(AnomalyImage.anomaly_id == anomaly_id)
-        .order_by(AnomalyImage.captured_at.desc().nullslast())
+        .order_by(AnomalyImage.provider, AnomalyImage.id)
     )
     img_result = await db.execute(img_stmt)
     images = img_result.scalars().all()
@@ -1331,7 +1434,7 @@ async def get_anomaly_detail(
                 TimeSeriesEntry(
                     date=img.captured_at.strftime("%Y-%m-%d"),
                     provider_count=1,
-                    event=f"{img.provider} görüntüsü yakalandı",
+                    event=f"{provider_name(img.provider)} karosu indirildi",
                 )
             )
 
@@ -1361,7 +1464,7 @@ async def get_anomaly_detail(
         verified_at=anomaly.verified_at,
         source_providers=anomaly.source_providers,
         detection_methods=anomaly.detection_methods,
-        meta_data=anomaly.meta_data,
+        meta_data=_public_meta(anomaly.meta_data),
         location_label=_location_label(anomaly.meta_data),
         created_at=anomaly.created_at,
         updated_at=anomaly.updated_at,
@@ -1434,7 +1537,7 @@ def _history_due(history: Optional[Dict[str, Any]], now: datetime) -> bool:
     tags=["anomalies"],
 )
 async def get_anomaly_history(
-    anomaly_id: str,
+    anomaly_id: str = Depends(valid_anomaly_id),
     db: AsyncSession = Depends(get_db),
 ) -> AnomalyHistory:
     anomaly = (await db.execute(select(Anomaly).where(Anomaly.id == anomaly_id))).scalar_one_or_none()
@@ -1449,13 +1552,12 @@ async def get_anomaly_history(
         try:
             from app.tasks.scan_tasks import build_anomaly_history
 
-            build_anomaly_history.delay(str(anomaly.id))
+            await enqueue(build_anomaly_history, str(anomaly.id))
         except Exception as exc:  # kuyruk erişilemezse sonraki istek yeniden dener
             logger.warning("Zaman serisi kuyruğa atılamadı (%s): %s", anomaly_id, exc)
             return AnomalyHistory(status="pending")
         history = {"status": "pending", "queued_at": now.isoformat()}
-        anomaly.meta_data = {**meta, "history": history}
-        await db.commit()
+        await merge_meta(db, anomaly_id, {"history": history})
 
     return AnomalyHistory(**{k: v for k, v in history.items() if k in AnomalyHistory.model_fields})
 
@@ -1501,7 +1603,7 @@ class AnomalyMlFootprints(BaseModel):
     tags=["anomalies"],
 )
 async def get_anomaly_ml_footprints(
-    anomaly_id: str,
+    anomaly_id: str = Depends(valid_anomaly_id),
     db: AsyncSession = Depends(get_db),
 ) -> AnomalyMlFootprints:
     anomaly = (await db.execute(select(Anomaly).where(Anomaly.id == anomaly_id))).scalar_one_or_none()
@@ -1518,12 +1620,11 @@ async def get_anomaly_ml_footprints(
         try:
             from app.tasks.scan_tasks import build_anomaly_ml_footprints
 
-            build_anomaly_ml_footprints.delay(str(anomaly.id))
+            await enqueue(build_anomaly_ml_footprints, str(anomaly.id))
         except Exception as exc:
             logger.warning("ML izi kanıtı kuyruğa atılamadı (%s): %s", anomaly_id, exc)
             return AnomalyMlFootprints(status="pending")
         evidence = {"status": "pending", "queued_at": now.isoformat()}
-        anomaly.meta_data = {**meta, "ml_footprints": evidence}
-        await db.commit()
+        await merge_meta(db, anomaly_id, {"ml_footprints": evidence})
 
     return AnomalyMlFootprints(**{k: v for k, v in evidence.items() if k in AnomalyMlFootprints.model_fields})

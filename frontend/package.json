@@ -44,6 +44,9 @@
   "overrides": {
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.8"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.4"
     }
   }
 }
