@@ -1,18 +1,20 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "quiet";
+type Variant = "primary" | "secondary" | "quiet" | "float";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-ink-soft",
-  secondary: "border border-rule-strong bg-raised text-ink hover:border-ink",
-  quiet: "text-ink hover:bg-rule/50",
+  primary: "bg-ink text-white hover:bg-deep",
+  secondary: "bg-tint text-ink hover:bg-rule",
+  quiet: "text-ink hover:bg-tint",
+  /** Haritanın üstünde yüzen düğme. */
+  float: "bg-surface text-ink shadow-float hover:bg-tint",
 };
 
 /** Bağlantıya da verilebilir: iç içe <a><button> gerekmez. */
 export function buttonClass(variant: Variant = "primary", className?: string): string {
   return cn(
-    "type-label inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded px-4 transition-colors",
+    "press inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[0.9375rem] font-semibold",
     "disabled:cursor-not-allowed disabled:opacity-55",
     VARIANTS[variant],
     className
@@ -47,7 +49,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-rule/50",
+        "press inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink hover:bg-tint",
         "disabled:cursor-not-allowed disabled:opacity-55",
         className
       )}

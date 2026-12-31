@@ -1,10 +1,12 @@
-// Altlıklar: iki sade harita ve motorun karşılaştırdığı uydu kaynaklarının kendileri. Bir bulgu,
+// Altlıklar: kendi haritamızın açık ve koyu hali ile motorun karşılaştırdığı uydu kaynakları. Bir bulgu,
 // motorun baktığı görüntünün aynısıyla haritada görülebilir.
 export type BasemapId = "light" | "dark" | "esri" | "maptiler" | "ign";
 
 interface Basemap {
   label: string;
   hint?: string;
+  /** Seçicideki küçük resim (depodan gelir). */
+  preview: string;
   tiles?: string[];
   attribution?: string;
   maxzoom?: number;
@@ -12,16 +14,12 @@ interface Basemap {
 
 const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPLIBRE_TOKEN;
 
-export const MAP_STYLES = {
-  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-} as const;
-
 const ALL: Record<BasemapId, Basemap> = {
-  light: { label: "Açık harita" },
-  dark: { label: "Koyu harita" },
+  light: { label: "Kabartma", preview: "/kabartma/5/16/11.webp" },
+  dark: { label: "Koyu kabartma", preview: "/kabartma/5/16/11.webp" },
   esri: {
     label: "Esri uydu",
+    preview: "/karo/brest_esri.webp",
     // blankTile=false: görüntü olmayan yerde "Map data not yet available" resmi yerine 404 gelir.
     tiles: [
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
@@ -31,6 +29,7 @@ const ALL: Record<BasemapId, Basemap> = {
   },
   maptiler: {
     label: "MapTiler uydu",
+    preview: "/karo/brest_maptiler.webp",
     tiles: MAPTILER_KEY
       ? [`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`]
       : undefined,
@@ -40,10 +39,11 @@ const ALL: Record<BasemapId, Basemap> = {
   ign: {
     label: "IGN ortofoto",
     hint: "Yalnız Fransa",
+    preview: "/karo/brest_ign.webp",
     tiles: [
       "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg",
     ],
-    attribution: "© IGN – Géoplateforme",
+    attribution: "© IGN – Géoplateforme (Licence Ouverte Etalab 2.0)",
     maxzoom: 19,
   },
 };
@@ -54,3 +54,8 @@ export const BASEMAPS = (Object.entries(ALL) as [BasemapId, Basemap][]).filter(
 );
 
 export const basemap = (id: BasemapId): Basemap => ALL[id];
+export const isBasemap = (id: string | null): id is BasemapId => BASEMAPS.some(([key]) => key === id);
+
+/** Kendi haritamızın kaynakları; her altlıkta etiketler bunlardan gelir. */
+export const MAP_CREDITS = "OpenFreeMap © OpenMapTiles, veri: © OpenStreetMap katkıcıları";
+export const RELIEF_CREDITS = "Kabartma: AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1, EU-DEM)";

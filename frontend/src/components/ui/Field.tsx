@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
@@ -13,8 +14,8 @@ interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
 
 export const controlClass = (invalid: boolean) =>
   cn(
-    "min-h-11 w-full rounded border bg-raised px-3 text-base text-ink transition-colors placeholder:text-muted",
-    invalid ? "border-error" : "border-rule-strong hover:border-ink"
+    "min-h-12 w-full rounded-md border-2 bg-white px-3.5 text-base text-ink transition-colors placeholder:text-muted",
+    invalid ? "border-error" : "border-muted/55 hover:border-sea"
   );
 
 /** Etiketli giriş. Şifre türünde göster/gizle düğmesi kendiliğinden gelir. */
@@ -51,12 +52,13 @@ export function Field({ id, label, error, hint, type = "text", className, ref, .
         )}
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-error">
+        <p id={`${id}-error`} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-error">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {error}
         </p>
       )}
       {hint && (
-        <div id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
+        <div id={`${id}-hint`} className="mt-1.5 text-sm text-muted">
           {hint}
         </div>
       )}

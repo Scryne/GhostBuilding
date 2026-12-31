@@ -58,6 +58,25 @@ export function filtersToSearch(f: Filters): string {
   return text ? `?${text}` : "";
 }
 
+/** Harita adresi: süzgeç, altlık ve referans yerleri; konum ve seçim gibi diğer parametreler korunur. */
+export function withMapFilters(search: string, f: Pick<Filters, "categories" | "minScore">): string {
+  const q = new URLSearchParams(search);
+  q.delete("kategori");
+  q.delete("puan");
+  for (const [k, v] of new URLSearchParams(filtersToSearch({ ...DEFAULT_FILTERS, ...f }))) q.set(k, v);
+  const text = q.toString().replace(/%2C/g, ",");
+  return text ? `?${text}` : "";
+}
+
+/** Adresteki tek parametreyi değiştirir; null siler. */
+export function withParam(search: string, key: string, value: string | null): string {
+  const q = new URLSearchParams(search);
+  if (value === null) q.delete(key);
+  else q.set(key, value);
+  const text = q.toString().replace(/%2C/g, ",");
+  return text ? `?${text}` : "";
+}
+
 export function countActive(f: Filters): number {
   return (
     Number(!same(f.categories, DEFAULT_FILTERS.categories)) +

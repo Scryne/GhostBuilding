@@ -1,0 +1,79 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { WORLD_MAX, hasRelief } from "@/components/harita/kabartma";
+
+const TILE = 512;
+
+/** Zemin ortasına göre bir yerin konumu (piksel, eğilmeden önce). */
+export function offsetOn(center: { lat: number; lng: number }, zoom: number, at: { lat: number; lng: number }) {
+  const a = world(at, zoom);
+  const b = world(center, zoom);
+  return { x: a.x - b.x, y: a.y - b.y };
+}
+
+function world({ lat, lng }: { lat: number; lng: number }, zoom: number) {
+  const n = 2 ** zoom * TILE;
+  const p = (lat * Math.PI) / 180;
+  return { x: ((lng + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan(p)) / Math.PI) / 2) * n };
+}
+
+/**
+ * Hazır kabartmadan kesilmiş, istenirse eğik zemin. WebGL istemez; harita açılmayan sayfalar da aynı
+ * yeryüzünün üstünde durur. `reach` ortadan dışarı kaç piksel döşeneceğidir.
+ */
+export function Zemin({
+  lat,
+  lng,
+  zoom: wanted = 6,
+  tilt = 0,
+  turn = 0,
+  reach = { x: 700, y: 500 },
+  className,
+  children,
+}: {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  tilt?: number;
+  turn?: number;
+  reach?: { x: number; y: number };
+  className?: string;
+  /** Zeminle birlikte eğilen katman (izler). */
+  children?: ReactNode;
+}) {
+  // Kutuyu boşluksuz dolduran en ayrıntılı zoom seçilir; Avrupa dışında bu dünya kabartmasıdır.
+  const grid = (z: number) => {
+    const c = world({ lat, lng }, z);
+    const range = (at: number, r: number) => {
+      const from = Math.floor((at - r) / TILE);
+      return Array.from({ length: Math.floor((at + r) / TILE) - from + 1 }, (_, i) => from + i);
+    };
+    return { z, c, tiles: range(c.y, reach.y).flatMap((y) => range(c.x, reach.x).map((x) => ({ x, y }))) };
+  };
+  let { z: zoom, c, tiles } = grid(wanted);
+  while (zoom > WORLD_MAX && !tiles.every((t) => hasRelief(zoom, t.x, t.y))) ({ z: zoom, c, tiles } = grid(zoom - 1));
+  const n = 2 ** zoom;
+  tiles = tiles.filter((t) => t.y >= 0 && t.y < n);
+  return (
+    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-[#8fc0c5]", className)}>
+      <div className="absolute left-1/2 top-1/2 size-0" style={{ transform: tilt || turn ? `perspective(1400px) rotateX(${tilt}deg) rotateZ(${turn}deg)` : undefined }}>
+        {tiles.map(({ x, y }) => (
+          // Kabartma karosu depodan gelir, küçüktür ve zaten webp'dir: görsel iyileştiriciden geçmesi gerekmez.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${x}/${y}`}
+            src={`/kabartma/${zoom}/${((x % n) + n) % n}/${y}.webp`}
+            alt=""
+            width={TILE}
+            height={TILE}
+            loading="lazy"
+            decoding="async"
+            className="absolute max-w-none"
+            style={{ left: x * TILE - c.x, top: y * TILE - c.y }}
+          />
+        ))}
+        {children}
+      </div>
+    </div>
+  );
+}

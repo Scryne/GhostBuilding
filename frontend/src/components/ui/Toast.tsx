@@ -12,7 +12,7 @@ function show(tone: "error" | "info" | "success", title: string, options: Option
       <div className={t.visible ? "w-[min(24rem,calc(100vw-1.5rem))]" : "invisible"}>
         <Notice
           tone={tone}
-          className="border border-l-2 border-ink"
+          className="rounded-lg shadow-float"
           action={
             <button type="button" aria-label="Bildirimi kapat" onClick={() => hotToast.dismiss(t.id)} className="-my-2 -mr-2 p-3">
               <X className="size-4" aria-hidden />
@@ -37,5 +37,5 @@ export const toast = {
 
 export function ToastProvider() {
   // Üst çubuğun altında: altta haritanın tarama düğmesini, sağda bulgunun kapat düğmesini örterdi.
-  return <Toaster position="top-center" gutter={8} containerStyle={{ top: 68 }} />;
+  return <Toaster position="top-center" gutter={8} containerStyle={{ top: 88 }} />;
 }

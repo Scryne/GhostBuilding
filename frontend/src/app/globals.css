@@ -5,10 +5,11 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     color-scheme: light;
   }
   body {
-    @apply bg-background font-sans text-base text-ink antialiased;
+    @apply bg-ground font-sans text-base text-ink antialiased;
   }
   h1,
   h2,
@@ -22,15 +23,23 @@
     @apply bg-ink text-white;
   }
   :focus-visible {
-    outline: 2px solid theme("colors.ink.DEFAULT");
+    outline: 3px solid theme("colors.sea");
     outline-offset: 2px;
+  }
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    outline-color: theme("colors.sand");
   }
   button,
   a,
   label,
   summary {
-    -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+  }
+  button,
+  summary {
+    user-select: none;
+    -webkit-user-select: none;
   }
   /* 16 px altı girişte iOS sayfayı yakınlaştırır. */
   @media (pointer: coarse) {
@@ -43,46 +52,66 @@
 }
 
 @layer components {
-  /* Başlık daralır, sayı genişler: Archivo'nun genişlik ekseni (DESIGN.md → Typography). */
+  /* DESIGN.md → Typography */
   .type-display {
-    font-size: clamp(1.75rem, 1.1rem + 2.6vw, 2.75rem);
-    font-weight: 640;
-    font-stretch: 88%;
-    line-height: 1.06;
-    letter-spacing: -0.022em;
+    @apply font-display;
+    font-size: clamp(2.125rem, 1.3rem + 2.9vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+  }
+  .type-title {
+    @apply font-display;
+    font-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.75rem);
+    font-weight: 800;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+  }
+  .type-heading {
+    @apply font-display text-lg;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
   }
   .type-figure {
-    font-weight: 640;
-    font-stretch: 112%;
-    letter-spacing: -0.03em;
-    line-height: 0.95;
+    @apply font-display;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
     font-variant-numeric: tabular-nums lining-nums;
   }
   .type-label {
-    @apply text-xs;
-    font-weight: 560;
+    @apply text-sm;
+    font-weight: 600;
   }
-  .type-data {
-    @apply font-mono text-xs;
+  .nums {
     font-variant-numeric: tabular-nums;
   }
   .link {
     text-decoration: underline;
-    text-decoration-color: theme("colors.rule.strong");
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.22em;
+    text-decoration-color: theme("colors.sea");
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.24em;
   }
-  .link:hover {
-    text-decoration-color: currentColor;
+  @media (hover: hover) and (pointer: fine) {
+    .link:hover {
+      color: theme("colors.sea");
+    }
   }
 
-  /* 0–50: sıradan yerlerin %99'u. Boş alan değil, ölçülmüş taban olduğu tarama deseniyle söylenir. */
+  .press {
+    transition:
+      transform 140ms theme("transitionTimingFunction.out"),
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Yer imi: karosu gelmeyen yaprak. */
   .hatch {
-    background-image: repeating-linear-gradient(
-      -45deg,
-      theme("colors.rule.strong") 0 1px,
-      transparent 1px 5px
-    );
+    background-image: repeating-linear-gradient(-45deg, theme("colors.rule") 0 1.5px, transparent 1.5px 7px);
   }
 
   .tile-image {
@@ -92,68 +121,99 @@
     -webkit-user-drag: none;
   }
 
+  /* İstif: yapraklar aynı eğimde, aralık puan kadar. */
+  .leaf {
+    @apply absolute rounded-leaf bg-tint;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.75);
+    transition: transform 420ms theme("transitionTimingFunction.out");
+  }
+  .leaf-base {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.75),
+      -8px 10px 12px rgb(8 40 50 / 0.38);
+  }
+
   .range {
     @apply h-11 w-full cursor-pointer appearance-none bg-transparent;
   }
   .range::-webkit-slider-runnable-track {
-    height: 2px;
-    background: theme("colors.ink.DEFAULT");
+    height: 8px;
+    border-radius: 99px;
+    background: theme("colors.rule");
   }
   .range::-moz-range-track {
-    height: 2px;
-    background: theme("colors.ink.DEFAULT");
+    height: 8px;
+    border-radius: 99px;
+    background: theme("colors.rule");
   }
   .range::-webkit-slider-thumb {
     appearance: none;
-    width: 12px;
+    width: 24px;
     height: 24px;
-    margin-top: -11px;
-    background: theme("colors.ink.DEFAULT");
-    border: 2px solid theme("colors.surface");
+    margin-top: -8px;
+    border-radius: 99px;
+    background: theme("colors.sea");
+    border: 4px solid theme("colors.surface");
+    box-shadow: theme("boxShadow.pill");
   }
   .range::-moz-range-thumb {
-    width: 10px;
-    height: 20px;
-    border-radius: 0;
-    background: theme("colors.ink.DEFAULT");
-    border: 2px solid theme("colors.surface");
+    width: 18px;
+    height: 18px;
+    border-radius: 99px;
+    background: theme("colors.sea");
+    border: 4px solid theme("colors.surface");
+    box-shadow: theme("boxShadow.pill");
   }
 
   .sheet {
     @apply m-0 max-h-none max-w-none bg-surface p-0 text-ink;
   }
   .sheet::backdrop {
-    background: rgb(18 23 26 / 0.55);
+    background: rgb(10 63 78 / 0.5);
+  }
+  .sheet[open] {
+    animation: yuksel 260ms theme("transitionTimingFunction.drawer");
+  }
+
+  /* Tarayıcının kendi popover'ı: dışarı basınca ve Escape ile kapanır, odak düğmeye döner. */
+  .pop {
+    @apply m-0 max-h-[70dvh] overflow-y-auto overscroll-contain rounded-xl bg-surface text-ink shadow-float;
+    position: fixed;
+    inset: auto;
+  }
+  .pop:popover-open {
+    animation: belir 160ms theme("transitionTimingFunction.out");
   }
 }
 
-/* MapLibre'nin kendi parçaları arayüzün diline çekilir. */
-.maplibregl-ctrl-attrib {
-  font: 400 11px/1.4 var(--font-archivo), sans-serif;
-  color: theme("colors.ink.DEFAULT");
+@keyframes yuksel {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
 }
-.maplibregl-popup-content {
-  padding: 0 !important;
-  border-radius: 2px !important;
-  box-shadow: none !important;
-  border: 1px solid theme("colors.ink.DEFAULT");
+@keyframes belir {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
 }
-.maplibregl-popup-tip {
-  display: none;
-}
-
-/* Logo ve yüklenme: iki karo üst üste gelmeye çalışır. */
-@keyframes kayma {
+/* Yüklenme: yapraklar üst üste gelmeye çalışır. */
+@keyframes kapan {
   0%,
   100% {
-    transform: translate(3px, 3px);
+    transform: translateY(var(--ac));
   }
   50% {
-    transform: translate(0, 0);
+    transform: none;
   }
 }
-.kayma {
-  animation: kayma 1.4s ease-in-out infinite;
+.kapan {
+  animation: kapan 1.5s ease-in-out infinite;
+}
+
+.maplibregl-map {
+  font: inherit !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

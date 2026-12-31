@@ -1,25 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
 import { UrlSync } from "@/components/shell/UrlSync";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SITE_URL, safeJsonLd } from "@/lib/site";
 import "./globals.css";
 
-const archivo = Archivo({
-  subsets: ["latin", "latin-ext"],
-  axes: ["wdth"],
-  variable: "--font-archivo",
-  display: "swap",
-});
-
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
-  variable: "--font-plex-mono",
-  display: "swap",
-  preload: false,
-});
+const display = Red_Hat_Display({ subsets: ["latin", "latin-ext"], variable: "--font-display", display: "swap" });
+const text = Red_Hat_Text({ subsets: ["latin", "latin-ext"], variable: "--font-text", display: "swap" });
 
 const TITLE = "GhostBuilding: uydu görüntüsü farkları";
 const DESCRIPTION =
@@ -44,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#E9ECEE",
+  themeColor: "#DCEBE7",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -62,7 +50,7 @@ const websiteSchema = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className={`${archivo.variable} ${plexMono.variable}`}>
+    <html lang="tr" className={`${display.variable} ${text.variable}`}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteSchema) }} />
         {children}

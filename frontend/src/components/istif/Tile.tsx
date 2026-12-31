@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * Bir kanıt karosu. Yeniden sıkıştırılmaz ve yumuşatılmaz: piksel farkı kanıtın kendisidir.
- * Karo gelmezse boş siyah kare değil, nedeni yazılır.
+ * Karo gelmezse boş kare değil, nedeni yazılır (küçük istifte yalnız tarama deseni sığar).
  */
 export function Tile({
   src,
@@ -16,6 +16,7 @@ export function Tile({
   className,
   style,
   priority,
+  small,
 }: {
   src: string;
   alt: string;
@@ -23,14 +24,15 @@ export function Tile({
   className?: string;
   style?: React.CSSProperties;
   priority?: boolean;
+  small?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const url = resolveMediaUrl(src);
 
   if (!url || failedSrc === url) {
     return (
-      <span className="hatch absolute inset-0 flex items-center justify-center bg-surface p-2 text-center">
-        <span className="bg-surface px-2 py-1 text-xs text-ink">Karo yüklenemedi</span>
+      <span className="hatch absolute inset-0 flex items-center justify-center bg-tint p-2 text-center">
+        {!small && <span className="rounded-sm bg-surface px-2 py-1 text-xs font-medium text-ink">Karo yüklenemedi</span>}
       </span>
     );
   }

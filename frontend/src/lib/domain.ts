@@ -2,36 +2,31 @@
 import { AnomalyCategory, AnomalyStatus, VerificationVote, type AnomalyDetail } from "./types";
 
 // Hex değerleri DESIGN.md ile aynıdır. MapLibre ve OG görseli Tailwind sınıfı okuyamaz.
-export const INK = "#12171A";
-export const MARK = "#B0105F";
+export const INK = "#0B3440";
+export const MARK = "#C8320E";
 
 export interface CategoryMeta {
   label: string;
   /** Ne anlama geldiği, tek cümle. */
   meaning: string;
-  hex: string;
 }
 
 export const CATEGORIES: Record<AnomalyCategory, CategoryMeta> = {
   [AnomalyCategory.CENSORED_AREA]: {
     label: "Sansürlü alan",
     meaning: "Bir kaynak burayı diğerlerinden belirgin biçimde bulanık gösteriyor.",
-    hex: "#8A5200",
   },
   [AnomalyCategory.IMAGE_DISCREPANCY]: {
     label: "Görüntü farkı",
     meaning: "Kaynaklar aynı yeri sıradan yerlerde görülmeyecek kadar farklı gösteriyor.",
-    hex: "#1D5CB8",
   },
   [AnomalyCategory.GHOST_BUILDING]: {
     label: "Hayalet yapı",
     meaning: "Haritada kayıtlı bina görüntüde bulunamıyor.",
-    hex: "#0B7063",
   },
   [AnomalyCategory.HIDDEN_STRUCTURE]: {
     label: "Gizli yapı",
     meaning: "Görüntüde bulunan bina haritada kayıtlı değil.",
-    hex: "#6640B0",
   },
 };
 

@@ -1,178 +1,114 @@
 ---
 version: alpha
-name: GhostBuilding
-description: Aynı yerin farklı uydu kaynaklarındaki karolarını ışıklı bir masada yan yana inceleten, açık zeminli kanıt arayüzü.
+name: GhostBuilding Kabartma
+description: Uydu karolarının üst üste istiflendiği, istifin puan kadar açıldığı kabartma harita arayüzü.
 colors:
-  primary: "#12171A"
-  on-primary: "#FFFFFF"
-  background: "#E9ECEE"
-  surface: "#F6F7F8"
-  raised: "#FFFFFF"
-  ink: "#12171A"
-  muted: "#4F5A62"
-  rule: "#C6CDD2"
-  rule-strong: "#6E7A83"
-  mark: "#B0105F"
-  mark-light: "#FF5CAB"
-  error: "#9A2A12"
-  error-soft: "#F7E6E1"
-  censored: "#8A5200"
-  discrepancy: "#1D5CB8"
-  ghost: "#0B7063"
-  concealed: "#6640B0"
+  ink: "#0B3440"
+  muted: "#45656E"
+  surface: "#F5FBFA"
+  tint: "#E3F1EF"
+  rule: "#C5DCDA"
+  ground: "#DCEBE7"
+  sea: "#0F6F83"
+  deep: "#0A3F4E"
+  mark: "#C8320E"
+  mark-bright: "#F0532C"
+  sand: "#E9B54A"
+  error: "#8F2A12"
 typography:
   display:
-    fontFamily: Archivo
-    fontSize: 2.75rem
-    fontWeight: 640
-    lineHeight: 1.06
-    letterSpacing: -0.022em
+    fontFamily: Red Hat Display
+    fontSize: 3.25rem
+    lineHeight: 1.04
+    fontWeight: 800
+    letterSpacing: -0.035em
   title:
-    fontFamily: Archivo
-    fontSize: 1.375rem
-    fontWeight: 620
-    lineHeight: 1.2
+    fontFamily: Red Hat Display
+    fontSize: 1.75rem
+    lineHeight: 1.14
+    fontWeight: 800
+    letterSpacing: -0.025em
+  heading:
+    fontFamily: Red Hat Display
+    fontSize: 1.125rem
+    lineHeight: 1.3
+    fontWeight: 700
+    letterSpacing: -0.01em
   body:
-    fontFamily: Archivo
-    fontSize: 0.9375rem
-    fontWeight: 400
+    fontFamily: Red Hat Text
+    fontSize: 1rem
     lineHeight: 1.55
-  label:
-    fontFamily: Archivo
-    fontSize: 0.8125rem
-    fontWeight: 560
-    lineHeight: 1.35
-  data:
-    fontFamily: IBM Plex Mono
-    fontSize: 0.8125rem
     fontWeight: 400
+  small:
+    fontFamily: Red Hat Text
+    fontSize: 0.875rem
     lineHeight: 1.45
+    fontWeight: 400
 rounded:
-  none: 0px
-  sm: 2px
+  leaf: 4px
+  sm: 10px
+  md: 14px
+  lg: 18px
+  xl: 26px
 spacing:
-  xs: 4px
-  sm: 8px
-  md: 16px
-  lg: 24px
-  xl: 40px
-  2xl: 72px
-components:
-  button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    height: 44px
-    padding: 0 18px
-  button-secondary:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    height: 44px
-    padding: 0 18px
-  page:
-    backgroundColor: "{colors.background}"
-    textColor: "{colors.ink}"
-  sheet:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.muted}"
-  note-error:
-    backgroundColor: "{colors.error-soft}"
-    textColor: "{colors.error}"
-  annotation:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.mark}"
-  annotation-on-image:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.mark-light}"
-  divider:
-    backgroundColor: "{colors.rule}"
-    height: 1px
-  field-border:
-    backgroundColor: "{colors.rule-strong}"
-    height: 1px
-  category-censored:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.censored}"
-  category-discrepancy:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.discrepancy}"
-  category-ghost:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.ghost}"
-  category-concealed:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.concealed}"
+  gutter: 20px
+  section: 88px
 ---
 
 ## Overview
 
-GhostBuilding tek bir soruyu yanıtlar: aynı yer, farklı uydu kaynaklarında neden farklı görünüyor?
-Arayüz bir **ışıklı masadır**. Hava fotoğrafı yorumcusu iki kareyi masaya yan yana koyar, büyüteçle
-aynı noktaya bakar, farkın üstünü işaretler. Ekranın merkezinde her zaman karolar durur; harita
-oraya götürür, sayılar ona eşlik eder.
+GhostBuilding aynı karonun farklı uydu kaynaklarındaki halini karşılaştırır. Arayüzün tek nesnesi **istif**tir: bir yerin
+gerçek karoları üst üste durur, yaprakların arası puan kadar açılır. Kaynaklar uyuşuyorsa istif kapalı bir blok, ayrışıyorsa
+havada duran yapraklardır. Aynı istif haritada, listede, arşivde ve bulgu sahnesinde görünür; logo da odur.
 
-Neden açık zemin: karolar koyu ve doygun; nötr gri zemin rengi en doğru gösteren zemindir. Koyu
-panel, koyu ormanı ve koyu suyu zemine karıştırıyordu. Kategorideki araçlar (Copernicus Browser,
-Esri Wayback, Google Timelapse) görüntüyü panellerin altına koyar; burada görüntü üsttedir.
-
-**İmza.** Üst üste binmeyen iki kare: aynı karonun iki kaynağı arasındaki kayma. Logo, yüklenme
-göstergesi ve "görüntü farkı" işareti bu biçimden gelir.
+Puan "gizli tesis olasılığı" değildir, ölçülmüş sıradan yerlere göre sıra dışılıktır. İstif ya da puan gösteren her ekran bunu
+söyler ya da söyleyen yere bir adım uzaktadır.
 
 ## Colors
 
-- Renk yalnız görüntüde ve anlamda vardır. Kabuk nötr gri, mürekkep ve ince çizgidir.
-- `mark` (macenta) **işarettir**: havacılık ve deniz haritalarında haritanın üstüne basılan ek
-  bilginin rengi. Bulgunun haritadaki seçimi, puanın 50 çizgisini aşan bölümü, karo üstündeki
-  nişan ve değişim işareti. Düğme, bağlantı ya da süs için kullanılmaz. Görüntü üstünde
-  `mark-light` kullanılır.
-- Etkileşim mürekkeptir: birincil düğme koyu dolgu, bağlantı altı çizili metin.
-- Kategori rengi her zaman kendi simgesiyle birlikte gelir; tek başına renk ayırt ettirmez.
-- `error` yalnız hatadır. Oyların, puanın ya da durumun "iyi/kötü" rengi yoktur: puan olasılık
-  değildir, sıradan yerlere göre sıra dışılıktır.
+- Renk zeminden gelir: kabartma harita (kara, deniz, dağ) ve gerçek karolar. Arayüzün kendisi mürekkep, deniz ve açık yüzeydir.
+- `mark` yalnız çizgiyi geçen puan için kullanılır, hiçbir zaman tek başına değil: yanında "Sıra dışı" yazısı, sayı ya da açık
+  istif bulunur. Hata metni `error` alır ve simge taşır; seçili durum mürekkep ya da deniz rengidir.
+- `mark-bright` ve `sand` yalnız şekil dolgusudur, metin rengi olmaz.
+- Kategoriler renkle değil, biçimle ve adla ayrılır.
 
 ## Typography
 
-- Archivo tek ailedir; başlıkta genişliği daralır (`wdth` 88), sayıda genişler (`wdth` 112).
-- Koordinat, tarih, kayıt no ve ölçüm IBM Plex Mono ile yazılır: karşılaştırılan değerler alt
-  alta hizalanır. Etiketler büyük harfe çevrilmez.
-- Başlık veriden kurulan bir cümledir: "Esri burayı MapTiler'dan daha bulanık gösteriyor."
-- Sayılar Türkçe biçimlidir (89,6). Puan her zaman "/ 100" ve 50 çizgisiyle birlikte gösterilir.
+- Başlık, puan ve yer adı Red Hat Display; geri kalan her şey Red Hat Text. Üçüncü yazı tipi yok.
+- Koordinat, karo numarası ve sayaç `tabular-nums` alır.
+- Cümle düzeni. Büyük harfli etiket, bölüm numarası ve uzun tire yok.
 
 ## Layout
 
-- Harita ekranı bir çalışma alanıdır: üstte çubuk, solda bulgu dizini, ortada harita, bulgu
-  seçilince sağda masa. Paneller haritanın üstünde yüzmez; harita kalan alanı kaplar.
-- Bulgu sayfası: üstte cümle ve puan, altında tam genişlikte masa, sonra gerekçe ile topluluk,
-  en altta zaman şeridi ve künye.
-- Bulgular listesi kontak baskıdır: her satırda aynı yerin bütün karoları yan yana.
-- 1024 pikselin altında sol dizin çekmeceye, sağ masa tam ekrana dönüşür.
+- Harita ekranı tam sayfadır; denetimler ve tek panel onun üstünde yüzer. Panel aynı yerde listeyi, bulguyu ya da referans
+  yerini gösterir. Telefonda panel alttan iki kademeli çekmecedir.
+- Bulgu sayfası sahneyle açılır: istif o yerin gerçek haritasının üstünde, haritayla aynı kamerada durur.
+- Sahnenin altı kart yığını değildir; kanıt tam genişlikte bantlarla sürer: sıradan yerler arasındaki yeri, gerekçe, arşiv,
+  topluluk ve künye.
+- Kart yalnız haritanın ya da kabartmanın üstünde yüzen panel, sahne ve form içindir. Bir bölümün içinde kart açılmaz.
 
 ## Elevation & Depth
 
-Gölge ve cam yoktur. Katman, zemin tonu ve 1 piksellik çizgiyle ayrılır. Yalnız ekranı örten
-çekmece arkasını karartır.
+- Derinlik istifin kendisindedir. Gölge, yaprağın ya da yüzen panelin zemine uzaklığını anlatır; düz sayfadaki öğe gölge almaz.
+- Harita, sahne ve sayfa zeminleri aynı hazır kabartmayı kullanır (`frontend/public/kabartma`).
 
 ## Shapes
 
-Karolar karedir, köşeleri keskindir; arayüz de öyle. Köşe yuvarlama en fazla 2 pikseldir.
+- Karo köşesi neredeyse keskindir (`leaf`): kanıt yuvarlatılmaz. Denetimler `md`, yüzen panel `xl`.
+- Kanıt karosu yeniden örneklenmez; büyütülünce piksel görünür.
 
 ## Components
 
-- **Masa.** Dört bakış: yan yana, perde, fark, değiştir. Büyüteç bütün karolarda aynı noktaya
-  bakar. Karolar yeniden yumuşatılmaz (`image-rendering: pixelated`): bulanıklığın kendisi kanıttır.
-- **Puan cetveli.** 0–100; 0–50 arası taranmış alan "sıradan yerlerin %99'u"dur, 50'yi aşan bölüm
-  macentadır.
-- **Kapalı sinyal.** Ölçülmeyen ya da puana katılmayan sinyal gizlenmez, nedeni yazılır.
-- **Durumlar.** Boş, yükleniyor, hata ve "hazırlanıyor" ayrı ayrı tasarlanır; hata ne olduğunu ve
-  sıradaki adımı söyler.
-- **Hareket.** Yalnız durum değişiminde, 200 ms altında. `prefers-reduced-motion` hepsini kapatır.
+- **İstif:** Esri altta, IGN üstte; sıra her ekranda aynıdır. Aralık yalnız puana bağlıdır, süs için açılmaz.
+- **Sahne:** beş bakış aynı yaprakların hareketidir. İstif, yan yana ve perde arasında yapraklar yatıp yerine kayar.
+- **Kıyas şeridi:** bükülü eksen, p90 ve p99 çizgisi; sıradan yerlerin gerçek karoları gizlenmeden durur, çizgiyi geçen adıyla yazılır.
+- **Örneklem dili:** "%99" yazılmaz; "ölçülen 20 yerin 19'u" yazılır.
+- Hareket yalnız `transform` ve `opacity` ile; 160 ms basma, 240 ms panel, 640 ms sahne. Azaltılmış harekette sahne doğrudan son
+  haline geçer.
 
 ## Do's and Don'ts
 
-- Kaynak atıfları görüntünün yanında durur, gizlenmez.
-- API'den gelmeyen sayı yazılmaz. Bilinmeyen değer "—" olur.
-- Harita dışı sayfada harita süsü, sahte karo ya da temsili görüntü kullanılmaz.
-- Dokunma hedefi en az 44 pikseldir (yoğun masaüstü listesinde 32).
+- Sıra dışı olmayan hiçbir şeyi `mark` ile boyama.
+- Kapalı ya da eşik altı sinyali gizleme; nedenini yaz.
+- Sağlayıcı atfını kaldırma; dar ekranda düğmenin arkasına alınır.
+- Hesaplanmamış bir sonucu cümle olarak yazma.

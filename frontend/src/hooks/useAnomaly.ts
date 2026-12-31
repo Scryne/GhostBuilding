@@ -1,6 +1,8 @@
 "use client";
 
 import useSWR, { type SWRConfiguration } from "swr";
+import { CATEGORY_ORDER } from "@/lib/domain";
+import type { Filters } from "@/lib/filters";
 import { anomalyApi, getApiStatus, type AnomalyListParams } from "@/lib/api";
 import type {
   AnomalyDetail,
@@ -65,9 +67,21 @@ export function boundsToBbox(bounds: MapBounds): string | undefined {
   return [wrap(bounds.west), lat(bounds.south), wrap(bounds.east), lat(bounds.north)].map((n) => n.toFixed(4)).join(",");
 }
 
+export const MAP_LIMIT = 100;
+
+/** Harita isteği. Süzgecin tamamı sunucuda uygulanır: istemcide süzülürse ilk 100 kaydın dışında kalan bulgu kaybolur. */
+export function mapParams(bounds: MapBounds | null, filters: Pick<Filters, "categories" | "minScore">): AnomalyListParams | null {
+  if (!bounds || filters.categories.length === 0) return null;
+  return {
+    bbox: boundsToBbox(bounds),
+    min_confidence: filters.minScore,
+    sort: "confidence",
+    limit: MAP_LIMIT,
+    ...(filters.categories.length < CATEGORY_ORDER.length && { category: filters.categories.join(",") }),
+  };
+}
+
 /** Haritada görünen alanın bulguları. Kutu yalnız hareket bitince değişir. */
-export function useMapAnomalies(bounds: MapBounds | null, minConfidence: number) {
-  return useAnomalyList(
-    bounds ? { bbox: boundsToBbox(bounds), min_confidence: minConfidence, sort: "confidence", limit: 100 } : null
-  );
+export function useMapAnomalies(bounds: MapBounds | null, filters: Pick<Filters, "categories" | "minScore">) {
+  return useAnomalyList(mapParams(bounds, filters));
 }

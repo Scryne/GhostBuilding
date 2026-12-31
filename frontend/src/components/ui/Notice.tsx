@@ -25,12 +25,12 @@ export function Notice({
       id={id}
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "flex flex-wrap items-start gap-x-3 gap-y-2 border-l-2 px-3 py-2.5 text-sm",
-        tone === "error" ? "border-error bg-error-soft text-error" : "border-ink bg-raised text-ink",
+        "flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md px-4 py-3 text-sm",
+        tone === "error" ? "bg-[#FBE6DF] text-error" : "bg-tint text-ink",
         className
       )}
     >
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <Icon className="mt-0.5 size-[1.125rem] shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 basis-40 space-y-1">{children}</div>
       {action}
     </div>

@@ -49,12 +49,12 @@ export function Sheet({
       }}
       className={cn(
         "sheet fixed overscroll-contain",
-        side === "bottom" ? "inset-x-0 bottom-0 top-auto h-[80dvh] w-full" : "inset-y-0 left-0 h-dvh w-[min(22rem,88vw)]"
+        side === "bottom" ? "inset-x-0 bottom-0 top-auto h-[82dvh] w-full rounded-t-xl" : "inset-y-0 left-0 h-dvh w-[min(22rem,88vw)]"
       )}
     >
       <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between border-b border-rule py-1 pl-4 pr-1">
-          <h2 className="type-label">{title}</h2>
+        <div className="flex items-center justify-between py-2 pl-5 pr-2">
+          <h2 className="type-heading">{title}</h2>
           <IconButton label="Kapat" onClick={onClose}>
             <X className="size-5" aria-hidden />
           </IconButton>
