@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LogoMark } from "@/components/ui/Mark";
 import { cn } from "@/lib/cn";
@@ -11,68 +12,74 @@ const NAV = [
   { href: "/", label: "Harita" },
   { href: "/explore", label: "Bulgular" },
 ];
+const PILL = "pointer-events-auto rounded-lg bg-surface shadow-float";
+const ITEM = "press flex min-h-[3.25rem] items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[0.9375rem] font-semibold hover:bg-tint";
 
-/** Bütün sayfaların üst çubuğu. `children` sayfaya özgü orta bölümdür (haritada arama). */
-export function SiteHeader({ children }: { children?: ReactNode }) {
+/**
+ * Zeminin üstünde yüzen üst sıra; bütün sayfalar kabartmayla ya da sahneyle başladığı için kendi
+ * zemini yoktur. `search` ve `actions` harita ekranına özgüdür.
+ */
+export function SiteHeader({ search, actions }: { search?: ReactNode; actions?: ReactNode }) {
   const pathname = usePathname();
+  const onMap = Boolean(search);
   return (
-    <header className="relative z-sticky border-b border-ink bg-surface">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-sticky p-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:p-5">
       <a
         href="#icerik"
-        className="type-label absolute left-2 top-2 z-popover -translate-y-20 bg-ink px-3 py-2 text-white focus:translate-y-0"
+        className="type-label pointer-events-auto absolute left-3 top-3 z-popover -translate-y-24 rounded-md bg-ink px-4 py-3 text-white focus:translate-y-0"
       >
         İçeriğe geç
       </a>
-      <div className={cn("mx-auto flex min-h-14 flex-wrap items-center gap-x-2 px-3 sm:px-5", !children && "max-w-[84rem]")}>
-        <Link href="/" className="flex min-h-11 items-center gap-2 pr-2" aria-label="GhostBuilding ana sayfa">
+      <div className="flex items-start gap-2 lg:gap-3">
+        <Link href="/" className={cn(PILL, "press flex min-h-[3.25rem] shrink-0 items-center gap-2.5 px-3 hover:bg-tint sm:pr-5")} aria-label="GhostBuilding ana sayfa">
           <LogoMark />
-          <span className="hidden text-base font-bold tracking-tight sm:inline">GhostBuilding</span>
+          <span className={cn("hidden font-display text-lg font-extrabold tracking-tight", onMap ? "xl:inline" : "sm:inline")}>GhostBuilding</span>
         </Link>
-        <nav aria-label="Ana gezinme" className="flex">
+        <nav aria-label="Ana gezinme" className={cn(PILL, "shrink-0", onMap ? "hidden md:flex" : "flex")}>
           {NAV.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className="type-label relative flex min-h-14 items-center px-2.5 hover:bg-rule/40"
-              >
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(ITEM, active && "bg-ink text-white hover:bg-deep")}>
                 {item.label}
-                {active && <span className="absolute inset-x-2.5 bottom-0 h-[3px] bg-ink" aria-hidden />}
               </Link>
             );
           })}
         </nav>
-        {children && <div className="order-last w-full pb-2 md:order-none md:mx-4 md:w-auto md:max-w-xl md:flex-1 md:pb-0">{children}</div>}
-        <Account />
+        {search && <div className="pointer-events-auto min-w-0 flex-1 md:max-w-sm">{search}</div>}
+        <div className="ml-auto flex shrink-0 gap-2 lg:gap-3">
+          {actions}
+          <Account short={onMap} />
+        </div>
       </div>
     </header>
   );
 }
 
-function Account() {
+function Account({ short }: { short: boolean }) {
   const { status, user } = useAuth();
-  const link = "type-label ml-auto flex min-h-11 min-w-0 items-center px-2.5 hover:bg-rule/40";
-  // Oturum okunurken "Giriş" yazıp sonra değiştirmek yanıltır; yer tutulur, metin beklenir.
-  if (status === "loading") return <span className="ml-auto min-h-11 w-16" aria-hidden />;
+  const link = cn(PILL, ITEM, short && "max-sm:px-3.5");
+  const text = short ? "max-sm:sr-only" : undefined;
+  // Oturum okunurken "Giriş yap" yazıp sonra değiştirmek yanıltır; yer tutulur, metin beklenir.
+  if (status === "loading") return <span className={cn(PILL, "min-h-[3.25rem] w-[3.25rem] sm:w-28")} aria-hidden />;
   if (status === "authenticated" && user) {
     return (
       <Link href={`/profile/${encodeURIComponent(user.username)}`} aria-label={`Profil: ${user.username}`} className={link}>
-        <span className="max-w-[9rem] truncate">{user.username}</span>
+        <UserRound className="size-5" aria-hidden />
+        <span className={cn("max-w-[8rem] truncate", text)}>{user.username}</span>
       </Link>
     );
   }
   if (status === "unreachable") {
     return (
-      <span className="ml-auto px-2.5 text-xs text-muted" title="Oturumunuz duruyor, sunucuya ulaşılınca yeniden okunur.">
+      <span className={cn(PILL, "flex min-h-[3.25rem] items-center px-4 text-sm text-muted")} title="Oturumunuz duruyor, sunucuya ulaşılınca yeniden okunur.">
         Çevrimdışı
       </span>
     );
   }
   return (
     <Link href="/auth/login" className={link}>
-      Giriş
+      <UserRound className={cn("size-5", short ? "sm:hidden" : "hidden")} aria-hidden />
+      <span className={text}>Giriş yap</span>
     </Link>
   );
 }

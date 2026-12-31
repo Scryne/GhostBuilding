@@ -2,7 +2,7 @@
 
 Sayılar yeniden hesaplanmaz; docs/ altındaki kayıtlı ölçümlerden okunur:
 reference-scan.json (27 referans yeri), calibration-z16*.json (60 sıradan yer),
-olcum-bina-izleri-ml-osm.json. Karolar verilen klasörden alınır, ağa çıkılmaz.
+olcum-bina-izleri-ml-osm.json, olcum-ton-farki.json. Karolar verilen klasörden alınır, ağa çıkılmaz.
     python scripts/yerler.py <karo klasörü>     içinde {kaynak}_16_{x}_{y}.jpg   (pillow)
 """
 import ast
@@ -74,6 +74,7 @@ def constants(path):
 
 OUT.mkdir(parents=True, exist_ok=True)
 buildings = read("olcum-bina-izleri-ml-osm.json")
+tones = read("olcum-ton-farki.json")
 places = []
 for r in read("reference-scan.json")["konumlar"]:
     short = SHORT.get(r["konum"], r["konum"])
@@ -87,6 +88,8 @@ for r in read("reference-scan.json")["konumlar"]:
         "providers": r["kaynaklar"], "rawDiff": round(r["ham_piksel_farki"], 2), "rawBlur": r["ham_sansur"],
         "diff": round(r["piksel_puani"], 2), "blur": round(r["bulaniklik_puani"], 2), "flagged": bool(r["anomaliler"]),
         "osm": b.get("osm"), "ml": b.get("ml"),
+        # İki kaynakta tek çift vardır; üç kaynakta ölçülen çift, puanın çiftinden başka olabilir.
+        "tone": tones[r["konum"]]["ton_esit"] if len(r["kaynaklar"]) == 2 and r["konum"] in tones else None,
     })
 
 coords = constants("calibrate_diff.py")

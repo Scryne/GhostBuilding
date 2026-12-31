@@ -32,7 +32,7 @@ export function Istif({
     transform: `translate(-50%,-50%) rotateX(${TILT}deg) rotateZ(${TURN}deg) translateZ(${((i - (count - 1) / 2) * gap).toFixed(1)}px)`,
   });
   return (
-    <span aria-hidden className={cn("relative block shrink-0", className)} style={{ width, height, transformStyle: "preserve-3d" }}>
+    <span aria-hidden className={cn("relative block shrink-0", className)} style={{ width: Math.round(width), height: Math.round(height) }}>
       {leaves.length === 0 && <span className="leaf leaf-base hatch" style={place(0)} />}
       {leaves.map((t, i) => (
         <span key={t.provider} className={cn("leaf overflow-hidden", i === 0 && "leaf-base", leafClassName)} style={place(i)}>

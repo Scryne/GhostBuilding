@@ -2,33 +2,35 @@ import { CATEGORIES } from "@/lib/domain";
 import { AnomalyCategory } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-/**
- * Kategori simgesi. Biçim anlamı taşır (bulanık karo, kaymış iki karo, kesik çizgi, örtülü
- * karo); renk yalnız destekler. Haritadaki işaretler de aynı biçimdir (harita/marker.ts).
- */
+const leaf = (y: number) => `m8 ${y} 6 3-6 3-6-3z`;
+const line = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinejoin: "round" } as const;
+
+/** Kategori simgesi: iki yapraklı istifin dört hali. Anlamı biçim taşır, renk değil. */
 export function CategoryGlyph({ category, className }: { category: AnomalyCategory; className?: string }) {
-  const c = CATEGORIES[category]?.hex ?? "#12171A";
   return (
-    <svg viewBox="0 0 16 16" className={cn("size-4 shrink-0", className)} aria-hidden>
+    <svg viewBox="0 0 16 16" className={cn("size-5 shrink-0", className)} aria-hidden>
       {category === AnomalyCategory.CENSORED_AREA && (
         <>
-          <rect x="1.75" y="1.75" width="12.5" height="12.5" fill="none" stroke={c} strokeWidth="1.5" />
-          <path d="M4 4h4v4H4zM8 8h4v4H8z" fill={c} />
+          <path d={leaf(8)} fill="currentColor" />
+          <path d="M8 1.500v1M5 3v1M8 4.500v1M11 3v1M8 7v.5M2.5 4.500v1M13.5 4.500v1" {...line} strokeLinecap="round" />
         </>
       )}
       {category === AnomalyCategory.IMAGE_DISCREPANCY && (
         <>
-          <rect x="1" y="1" width="9" height="9" fill={c} />
-          <rect x="6.75" y="6.75" width="7.5" height="7.5" fill="none" stroke={c} strokeWidth="1.5" />
+          <path d={leaf(8.5)} fill="currentColor" />
+          <path d={leaf(1.5)} {...line} />
         </>
       )}
       {category === AnomalyCategory.GHOST_BUILDING && (
-        <rect x="2" y="2" width="12" height="12" fill="none" stroke={c} strokeWidth="1.75" strokeDasharray="3 2" />
+        <>
+          <path d={leaf(8.5)} {...line} />
+          <path d="M5 9.500V4l3-1.500L11 4v5.5" {...line} strokeDasharray="1.8 1.5" />
+        </>
       )}
       {category === AnomalyCategory.HIDDEN_STRUCTURE && (
         <>
-          <rect x="1.75" y="1.75" width="12.5" height="12.5" fill="none" stroke={c} strokeWidth="1.5" />
-          <path d="M2 14 14 2v12z" fill={c} />
+          <path d={leaf(8.5)} {...line} />
+          <path d="M5 9.8V4l3-1.500L11 4v5.8L8 11.3z" fill="currentColor" />
         </>
       )}
     </svg>
@@ -36,11 +38,10 @@ export function CategoryGlyph({ category, className }: { category: AnomalyCatego
 }
 
 export function CategoryTag({ category, className }: { category: AnomalyCategory; className?: string }) {
-  const meta = CATEGORIES[category];
   return (
-    <span className={cn("type-label inline-flex items-center gap-1.5", className)} style={{ color: meta?.hex }}>
-      <CategoryGlyph category={category} className="size-3.5" />
-      {meta?.label ?? category}
+    <span className={cn("type-label inline-flex items-center gap-1.5", className)}>
+      <CategoryGlyph category={category} />
+      {CATEGORIES[category]?.label ?? category}
     </span>
   );
 }

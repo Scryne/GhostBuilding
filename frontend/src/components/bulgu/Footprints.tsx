@@ -24,7 +24,7 @@ export function Footprints({ anomalyId }: { anomalyId: string }) {
   if (data?.status === "disabled") return null;
 
   return (
-    <Section id={`tanik-${anomalyId}`} title="Bağımsız tanık: Microsoft bina izleri">
+    <Section id={`tanik-${anomalyId}`} title="Bina izleri ne diyor">
       {error && !data ? (
         <Notice
           tone="error"
@@ -55,8 +55,8 @@ function Ready({ data }: { data: AnomalyMlFootprints }) {
   const { baseline: b, rule } = data;
   const tooFew = rule !== undefined && rule !== null && (data.osm ?? 0) < rule.osm_min;
   return (
-    <div className="space-y-3">
-      <p className={data.flag ? "font-semibold text-mark" : undefined}>
+    <div className="space-y-5">
+      <p className={data.flag ? "font-semibold" : undefined}>
         {data.flag
           ? "Haritada kayıtlı binalar Microsoft'un izlerinde neredeyse hiç yok."
           : tooFew
@@ -68,11 +68,11 @@ function Ready({ data }: { data: AnomalyMlFootprints }) {
         <Figure label="Microsoft izi" value={formatCount(data.ml)} />
         <Figure label="İzlerin payı" value={data.ml_share == null ? "—" : percent.format(data.ml_share)} />
       </dl>
-      <p className="max-w-prose text-xs text-muted">
+      <p className="max-w-prose text-sm text-muted">
         {rule && `OSM'de en az ${rule.osm_min} bina varken izlerin payı ${percent.format(rule.ml_share_max)} altındaysa işaretlenir. `}
         {b &&
           `Bu kural sıradan konumlarda ${b.baseline_n} ölçümün ${b.false_alarms} tanesinde yanlış alarm verdi, referans tesislerin ${b.reference_n} tanesinden ${b.reference_hits} tanesini yakaladı. `}
-        Puana katılmaz. Görüntü Bing arşivinden (2022–2023).
+        Karşılaştırılan karolardan bağımsız bir tanıktır, puana katılmaz. Görüntü Bing arşivinden (2022–2023).
       </p>
     </div>
   );
@@ -81,8 +81,8 @@ function Ready({ data }: { data: AnomalyMlFootprints }) {
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dd className="type-figure text-2xl">{value}</dd>
-      <dt className="mt-1 text-xs text-muted">{label}</dt>
+      <dd className="type-figure text-4xl">{value}</dd>
+      <dt className="mt-2 text-sm text-muted">{label}</dt>
     </div>
   );
 }

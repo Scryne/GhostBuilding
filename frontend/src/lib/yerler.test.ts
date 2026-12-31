@@ -9,6 +9,7 @@ import {
   baselineFor,
   baselineMatches,
   lineSample,
+  measuredTone,
   placeTiles,
   quietPlacesExcept,
   quietSentence,
@@ -25,6 +26,13 @@ describe("sayı ekleri", () => {
 });
 
 describe("taban ve referans verisi", () => {
+  it("ton ölçümü yalnız aynı yerin aynı kaydına verilir", () => {
+    expect(measuredTone(51.6566, 5.708, 92.1)).toBe(5.57);
+    expect(measuredTone(51.6566, 5.708, 80)).toBeNull();
+    expect(measuredTone(47.053, 2.633, 99.78)).toBeNull(); // üç kaynak: ölçülen çift başka
+    expect(measuredTone(10, 10, 92.1)).toBeNull();
+  });
+
   it("60 sıradan ve 27 referans yeri taşır; karoları depodadır", () => {
     expect([baselineFor(2)!.places.length, baselineFor(3)!.places.length]).toEqual([40, 20]);
     expect([REFERENCE_PLACES.length, QUIET_PLACES.length]).toEqual([27, 25]);

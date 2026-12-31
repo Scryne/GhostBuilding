@@ -23,7 +23,7 @@ export default async function ProfilePage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main id="icerik" className="mx-auto max-w-[64rem] px-4 pb-20 pt-8 sm:px-5 sm:pt-12">
+      <main id="icerik">
         <ProfileView username={decode((await params).username)} />
       </main>
     </>

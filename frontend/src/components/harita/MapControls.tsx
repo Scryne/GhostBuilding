@@ -1,18 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, LocateFixed, Minus, Plus, ScanSearch } from "lucide-react";
+import { Check, Copy, Info, Layers, LocateFixed, Minus, Plus, Rotate3d, ScanSearch } from "lucide-react";
 import { anomalyApi, getApiError, getApiStatus } from "@/lib/api";
 import { formatCoords } from "@/lib/format";
 import { loginHref } from "@/lib/site";
 import { useAuth } from "@/hooks/useAuth";
 import { Button, IconButton } from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
-import { useMapState } from "./state";
+import { cn } from "@/lib/cn";
+import { BASEMAPS, RELIEF_CREDITS, basemap } from "./basemaps";
+import { parseView, useMapState } from "./state";
 
-/** Haritanın sağ alt köşesi: yakınlaştırma ve konum. */
-export function ZoomControls() {
+const PANEL = "rounded-lg bg-surface shadow-float";
+
+/** Yakınlaştırma, konum, eğim ve altlık. */
+export function ZoomControls({ className }: { className?: string }) {
   const { mapRef, ready, flyTo } = useMapState();
+  const [tilted, setTilted] = useState(false);
+
+  const tilt = () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    mapRef.current?.easeTo({ pitch: tilted ? 0 : 55, duration: calm ? 0 : 500 });
+    setTilted(!tilted);
+  };
 
   const locate = () => {
     if (!("geolocation" in navigator)) {
@@ -33,28 +44,102 @@ export function ZoomControls() {
   };
 
   return (
-    <div className="absolute bottom-[4.25rem] right-3 flex flex-col divide-y divide-rule border border-ink bg-raised lg:bottom-3">
-      <IconButton label="Yakınlaştır" disabled={!ready} onClick={() => mapRef.current?.zoomIn()} className="rounded-none">
+    <div className={cn(PANEL, "pointer-events-auto flex flex-col p-1", className)}>
+      <IconButton label="Yakınlaştır" disabled={!ready} onClick={() => mapRef.current?.zoomIn()} className="hidden lg:inline-flex">
         <Plus className="size-5" aria-hidden />
       </IconButton>
-      <IconButton label="Uzaklaştır" disabled={!ready} onClick={() => mapRef.current?.zoomOut()} className="rounded-none">
+      <IconButton label="Uzaklaştır" disabled={!ready} onClick={() => mapRef.current?.zoomOut()} className="hidden lg:inline-flex">
         <Minus className="size-5" aria-hidden />
       </IconButton>
-      <IconButton label="Konumuma git" disabled={!ready} onClick={locate} className="rounded-none">
+      <IconButton label="Haritayı eğ" aria-pressed={tilted} disabled={!ready} onClick={tilt} className="aria-pressed:bg-ink aria-pressed:text-white">
+        <Rotate3d className="size-5" aria-hidden />
+      </IconButton>
+      <IconButton label="Konumuma git" disabled={!ready} onClick={locate}>
         <LocateFixed className="size-5" aria-hidden />
       </IconButton>
+      <IconButton label="Altlık seç" popoverTarget="altlik">
+        <Layers className="size-5" aria-hidden />
+      </IconButton>
+      <IconButton label="Harita kaynakları" popoverTarget="atif" className="lg:hidden">
+        <Info className="size-5" aria-hidden />
+      </IconButton>
+      <BasemapPicker />
     </div>
+  );
+}
+
+function BasemapPicker() {
+  const { basemapId, setBasemapId } = useMapState();
+  return (
+    <div id="altlik" popover="auto" className="pop inset-x-3 bottom-24 p-5 lg:inset-x-auto lg:bottom-6 lg:right-[33.5rem] lg:w-[26rem]">
+      <fieldset>
+        <legend className="type-heading">Altlık</legend>
+        <p className="mt-1 text-sm text-muted">Uydu altlıkları, motorun karşılaştırdığı kaynakların kendisidir.</p>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          {BASEMAPS.map(([id, b]) => (
+            <label key={id} className="press relative block cursor-pointer text-sm">
+              <input type="radio" name="altlik" checked={basemapId === id} onChange={() => setBasemapId(id)} className="peer absolute inset-0 z-10 cursor-pointer opacity-0" />
+              <span
+                aria-hidden
+                className={cn(
+                  "block aspect-[4/3] rounded-md bg-cover bg-center peer-checked:shadow-[0_0_0_2px_#F5FBFA,0_0_0_5px_#0B3440]",
+                  "peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-sea",
+                  id === "dark" && "brightness-[.4] saturate-50"
+                )}
+                style={{ backgroundImage: `url(${b.preview})` }}
+              />
+              <span className="mt-2 block font-semibold leading-tight">{b.label}</span>
+              {b.hint && <span className="block text-xs text-muted">{b.hint}</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
+/** Atıflar kullanım koşuludur: geniş ekranda satır, dar ekranda düğmenin arkasında. */
+export function Credits() {
+  const { basemapId } = useMapState();
+  const raster = basemap(basemapId).attribution;
+  const body = (
+    <>
+      <a href="https://openfreemap.org" className="link" rel="noreferrer" target="_blank">
+        OpenFreeMap
+      </a>{" "}
+      ©{" "}
+      <a href="https://www.openmaptiles.org" className="link" rel="noreferrer" target="_blank">
+        OpenMapTiles
+      </a>
+      , veri ©{" "}
+      <a href="https://www.openstreetmap.org/copyright" className="link" rel="noreferrer" target="_blank">
+        OpenStreetMap
+      </a>{" "}
+      katkıcıları. {RELIEF_CREDITS}. {raster ? `Altlık: ${raster}. ` : ""}Karolar: Esri, © MapTiler, © IGN.
+    </>
+  );
+  return (
+    <>
+      <p className="pointer-events-auto hidden max-w-[46rem] rounded-sm bg-surface/90 px-3 py-1 text-xs text-ink lg:block">{body}</p>
+      <div id="atif" popover="auto" className="pop inset-x-3 bottom-24 p-5 text-sm lg:hidden">
+        <p className="type-heading mb-1">Harita kaynakları</p>
+        <p>{body}</p>
+      </div>
+    </>
   );
 }
 
 /** Haritanın ortasındaki nişan: tarama bu noktaya yapılır. */
 export function Reticle() {
+  const { search } = useMapState();
+  // Yakında taranacak karonun kendisi çizilir (MapCanvas); halka o zaman yalnız örter.
+  if ((parseView(search ?? "")?.zoom ?? 0) >= 12) return null;
   return (
-    <span className="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2" aria-hidden>
-      <span className="absolute left-1/2 h-full w-[3px] -translate-x-1/2 bg-white" />
-      <span className="absolute top-1/2 h-[3px] w-full -translate-y-1/2 bg-white" />
-      <span className="absolute left-1/2 h-full w-px -translate-x-1/2 bg-ink" />
-      <span className="absolute top-1/2 h-px w-full -translate-y-1/2 bg-ink" />
+    <span
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-[calc(50%-80px)] size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink shadow-[0_0_0_2px_#fff,inset_0_0_0_2px_#fff] lg:left-[calc(50%-230px)] lg:top-1/2"
+    >
+      <span className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink shadow-[0_0_0_2px_#fff]" />
     </span>
   );
 }
@@ -92,7 +177,7 @@ export function ScanButton({ className }: { className?: string }) {
       title="Nişanın üstündeki karoyu bütün kaynaklarda karşılaştırır"
       className={className}
     >
-      <ScanSearch className="size-4" aria-hidden />
+      <ScanSearch className="size-5" aria-hidden />
       Bu noktayı tara
     </Button>
   );
@@ -105,7 +190,7 @@ function askLogin() {
   setTimeout(() => window.location.assign(loginHref(window.location.pathname + window.location.search)), 1_600);
 }
 
-/** Alt çubuk: imlecin (dokunmatikte harita merkezinin) koordinatı ve zoom. */
+/** İmlecin (dokunmatikte harita merkezinin) koordinatı ve zoom. */
 export function StatusBar() {
   const { mapRef, ready } = useMapState();
   const [cursor, setCursor] = useState<{ lat: number; lng: number } | null>(null);
@@ -155,23 +240,20 @@ export function StatusBar() {
   };
 
   return (
-    <div className="type-data flex min-h-11 items-center gap-3 whitespace-nowrap border-t border-ink bg-surface pl-3 lg:min-h-9">
+    <div className={cn(PANEL, "nums pointer-events-auto flex min-h-11 items-center gap-3 whitespace-nowrap pl-4 text-sm")}>
       <span className="min-w-0 truncate">
-        <span className="font-sans text-muted">{cursor ? "İmleç" : "Nişan"}</span>{" "}
-        {point ? formatCoords(point.lat, point.lng, 5) : "—"}
+        <span className="hidden text-muted sm:inline">{cursor ? "İmleç " : "Nişan "}</span>
+        {point ? formatCoords(point.lat, point.lng, 4) : "—"}
       </span>
-      <span>
-        <span className="font-sans text-muted">Zoom</span> {view ? view.zoom.toFixed(1).replace(".", ",") : "—"}
+      <span className="hidden sm:inline">
+        <span className="text-muted">Zoom</span> {view ? view.zoom.toFixed(1).replace(".", ",") : "—"}
       </span>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        disabled={!view}
-        className="ml-auto flex min-h-11 items-center gap-1.5 px-3 font-sans hover:bg-rule/50 disabled:opacity-55 lg:min-h-9"
-      >
-        {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-        <span aria-live="polite">{copied ? "Kopyalandı" : <><span className="hidden sm:inline">Nişanı kopyala</span><span className="sm:hidden">Kopyala</span></>}</span>
-      </button>
+      <IconButton label={copied ? "Kopyalandı" : "Nişanın koordinatını kopyala"} onClick={() => void copy()} disabled={!view}>
+        {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+      </IconButton>
+      <span className="sr-only" aria-live="polite">
+        {copied ? "Kopyalandı" : ""}
+      </span>
     </div>
   );
 }

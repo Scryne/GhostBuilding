@@ -1,13 +1,27 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
 
-export function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
+/** Kanıtın bir bölümü. Kart değildir: sayfada tam genişlik bandın, panelde akışın parçasıdır. */
+export function Section({
+  id,
+  title,
+  aside,
+  children,
+  className,
+}: {
+  id: string;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section aria-labelledby={id} className="border-t border-ink pt-3">
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 id={id} className="text-title font-semibold">
+    <section aria-labelledby={id} className={cn("scroll-mt-6", className)}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={id} className="type-title">
           {title}
         </h2>
-        {aside && <span className="type-data shrink-0 text-muted">{aside}</span>}
+        {aside && <span className="nums shrink-0 text-sm text-muted">{aside}</span>}
       </div>
       {children}
     </section>
@@ -15,14 +29,14 @@ export function Section({ id, title, aside, children }: { id: string; title: str
 }
 
 export function Rows({ children }: { children: ReactNode }) {
-  return <dl className="divide-y divide-rule border-y border-rule text-sm">{children}</dl>;
+  return <dl className="space-y-2.5 text-[0.9375rem]">{children}</dl>;
 }
 
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 py-2">
+    <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
       <dt className="text-muted">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+      <dd className="nums min-w-0 break-words font-medium">{children}</dd>
     </div>
   );
 }

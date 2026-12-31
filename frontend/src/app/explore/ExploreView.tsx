@@ -19,9 +19,14 @@ import { Skeleton } from "@/components/ui/Mark";
 import { Notice } from "@/components/ui/Notice";
 import { ScoreRuler } from "@/components/ui/ScoreRuler";
 import { Sheet } from "@/components/ui/Sheet";
-import { TileStrip } from "@/components/masa/TileStrip";
+import { Istif } from "@/components/istif/Istif";
+import { Zemin } from "@/components/istif/Zemin";
+import { Ufuk } from "@/components/shell/Ufuk";
+import { isUnusual } from "@/lib/score";
+import { cn } from "@/lib/cn";
 
 const PAGE_SIZE = 20;
+const GRID = "grid gap-6 sm:grid-cols-2 xl:grid-cols-3";
 
 export default function ExploreView() {
   const search = useUrlSearch();
@@ -57,7 +62,7 @@ export default function ExploreView() {
       />
       <ScoreFilter id={`${prefix}-puan`} value={filters.minScore} onChange={(minScore) => change({ minScore }, "replace")} />
       <fieldset>
-        <legend className="type-label mb-1">Durum</legend>
+        <legend className="type-heading mb-1">Durum</legend>
         {STATUS_ORDER.map((s) => (
           <CheckRow
             key={s}
@@ -79,29 +84,29 @@ export default function ExploreView() {
   return (
     <>
       <SiteHeader />
-      <main id="icerik" className="mx-auto max-w-[84rem] px-4 pb-20 pt-8 sm:px-5 sm:pt-12">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-          <div>
-            <h1 className="type-display max-w-[18ch]">Kaynakların anlaşamadığı yerler</h1>
+      <main id="icerik">
+        <Ufuk stacks={items.slice(0, 12).map((a) => ({ key: a.id, lat: a.lat, lng: a.lng, score: a.confidence_score, tiles: a.tiles ?? [] }))}>
+          <div className="max-w-[37rem] rounded-xl bg-surface p-6 shadow-float sm:p-9">
+            <h1 className="type-display">Kaynakların anlaşamadığı yerler</h1>
             <p className="mt-4 max-w-prose">
-              Her satır aynı noktanın farklı uydu kaynaklarındaki karolarıdır. Puan, farkın sıradan yerlere göre ne kadar sıra
-              dışı olduğunu söyler; neden farklı olduğunu değil.
+              Her istif, aynı noktanın farklı uydu kaynaklarındaki karolarıdır. Puan, farkın sıradan yerlere göre ne kadar sıra
+              dışı olduğunu söyler; neden farklı olduğunu ya da orada bir tesis bulunduğunu değil.
             </p>
+            <Counters stats={stats} failed={Boolean(statsError)} />
           </div>
-          <Counters stats={stats} failed={Boolean(statsError)} />
-        </div>
+        </Ufuk>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]" ref={top}>
-          <aside aria-label="Süzgeçler" className="hidden border-t border-ink pt-4 lg:block">
+        <div className="mx-auto grid max-w-page scroll-mt-4 gap-10 px-4 pb-20 pt-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:px-10 lg:pt-12" ref={top}>
+          <aside aria-label="Süzgeçler" className="hidden lg:block">
             {controls("yan")}
           </aside>
 
           <section aria-label="Bulgu listesi" className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink pt-2">
-              <p className="text-sm" role="status">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="type-title" role="status">
                 {total !== undefined ? (
                   <>
-                    <span className="font-semibold">{formatCount(total)}</span> bulgu
+                    {formatCount(total)} bulgu
                   </>
                 ) : error ? (
                   "Bulgular alınamadı"
@@ -117,7 +122,7 @@ export default function ExploreView() {
                   id="sira"
                   value={filters.sort}
                   onChange={(e) => change({ sort: e.target.value as Filters["sort"] })}
-                  className="min-h-11 rounded border border-rule-strong bg-raised px-2 text-sm hover:border-ink"
+                  className="press min-h-11 cursor-pointer rounded-md bg-surface px-3 text-sm font-semibold hover:bg-tint"
                 >
                   <option value="confidence">En yüksek puan</option>
                   <option value="newest">En yeni</option>
@@ -129,7 +134,7 @@ export default function ExploreView() {
               </div>
             </div>
 
-            <div className="mt-2">
+            <div className="mt-6">
               {error && !data ? (
                 <Notice
                   tone="error"
@@ -142,19 +147,19 @@ export default function ExploreView() {
                   {getApiError(error)}
                 </Notice>
               ) : search === null || (isLoading && !nothingSelected) ? (
-                <ul aria-hidden className="divide-y divide-rule">
-                  {[0, 1, 2, 3].map((i) => (
-                    <li key={i} className="py-5">
-                      <Skeleton className="h-36" />
+                <ul aria-hidden className={GRID}>
+                  {[0, 1, 2].map((i) => (
+                    <li key={i}>
+                      <Skeleton className="h-96 rounded-xl" />
                     </li>
                   ))}
                 </ul>
               ) : items.length === 0 ? (
                 <Empty nothingSelected={nothingSelected} filtered={active > 0 || filters.page > 1} onReset={reset} />
               ) : (
-                <ul className="divide-y divide-rule border-b border-rule">
+                <ul className={GRID}>
                   {items.map((a, i) => (
-                    <FindingRow key={a.id} item={a} first={i === 0} />
+                    <FindingCard key={a.id} item={a} first={i === 0} />
                   ))}
                 </ul>
               )}
@@ -167,7 +172,7 @@ export default function ExploreView() {
 
       {sheetOpen && !wide && (
         <Sheet title="Süzgeçler" onClose={() => setSheetOpen(false)}>
-          <div className="space-y-6 p-4">
+          <div className="space-y-6 p-6">
             {controls("cekmece")}
             <Button onClick={() => setSheetOpen(false)} className="w-full">
               {total === undefined ? "Göster" : `${formatCount(total)} bulguyu göster`}
@@ -179,29 +184,39 @@ export default function ExploreView() {
   );
 }
 
-function FindingRow({ item, first }: { item: AnomalyListItem; first: boolean }) {
+function FindingCard({ item, first }: { item: AnomalyListItem; first: boolean }) {
   return (
-    <li className="group relative grid gap-x-6 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] hover:bg-surface">
-      <TileStrip tiles={item.tiles} captions sizes="(max-width: 640px) 33vw, 170px" />
-      <div className="flex min-w-0 flex-col sm:pr-4">
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <li className="group relative flex flex-col overflow-hidden rounded-xl bg-surface shadow-float has-[a:focus-visible]:outline has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-sea">
+      <div className="relative flex h-60 items-center justify-center overflow-hidden">
+        <Zemin lat={item.lat} lng={item.lng} reach={{ x: 330, y: 130 }} />
+        <Istif tiles={item.tiles ?? []} score={item.confidence_score} size={128} className="transition-transform duration-300 ease-out group-hover:-translate-y-1.5" />
+      </div>
+      <div className="flex flex-1 flex-col p-6">
+        <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <CategoryTag category={item.category} />
-          <span className="text-xs text-muted">{STATUS_LABELS[item.status]}</span>
+          <span className="text-sm text-muted">{STATUS_LABELS[item.status]}</span>
         </p>
-        <h2 className="mt-1.5 text-title font-semibold">
-          <Link href={`/explore/${item.id}`} prefetch={first ? undefined : false} className="group-hover:underline after:absolute after:inset-0">
+        <h2 className="type-heading mt-2 !text-xl">
+          <Link
+            href={`/explore/${item.id}`}
+            prefetch={first ? undefined : false}
+            className="line-clamp-3 break-words outline-none after:absolute after:inset-0"
+          >
             {item.location_label ?? formatCoords(item.lat, item.lng)}
           </Link>
         </h2>
-        {item.title && <p className="mt-1 text-sm text-muted">{item.title}</p>}
-        <div className="mt-4 flex items-end gap-4 sm:mt-auto sm:pt-4">
-          <span className="type-figure text-3xl">{formatScore(item.confidence_score)}</span>
-          <ScoreRuler score={item.confidence_score} size="sm" className="mb-1 flex-1" />
+        {item.title && item.title !== item.location_label && <p className="mt-1 line-clamp-2 text-sm text-muted">{item.title.replace(" ↔ ", " ile ")}</p>}
+        <div className="mt-auto pt-6">
+          <p className="flex items-end justify-between gap-3">
+            <span className={cn("type-figure text-5xl", isUnusual(item.confidence_score) && "text-mark")}>{formatScore(item.confidence_score)}</span>
+            <span className="text-sm font-semibold">{isUnusual(item.confidence_score) ? "Sıra dışı" : "Çizginin altında"}</span>
+          </p>
+          <ScoreRuler score={item.confidence_score} className="mt-4" />
+          <p className="nums mt-4 flex justify-between gap-4 text-sm text-muted">
+            <span>{formatCoords(item.lat, item.lng)}</span>
+            <span>{formatRelativeTime(item.detected_at)}</span>
+          </p>
         </div>
-        <p className="mt-2 flex justify-between gap-4 text-xs text-muted">
-          <span className="type-data">{formatCoords(item.lat, item.lng)}</span>
-          <span>{formatRelativeTime(item.detected_at)}</span>
-        </p>
       </div>
     </li>
   );
@@ -217,24 +232,25 @@ function Counters({ stats, failed }: { stats: StatsResponse | undefined; failed:
   ];
   return (
     <div>
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         {items.map((i) => (
           <div key={i.label} className="flex flex-col">
-            <dt className="order-last mt-1.5 text-xs text-muted">{i.label}</dt>
+            <dt className="order-last mt-1.5 text-sm text-muted">{i.label}</dt>
             <dd className="type-figure text-3xl">{formatCount(i.value)}</dd>
           </div>
         ))}
       </dl>
-      {failed && !stats && <p className="mt-2 text-xs text-error">Sayılar alınamadı; bağlantı gelince görünecek.</p>}
+      {failed && !stats && <p className="mt-3 text-sm text-error">Sayılar alınamadı; bağlantı gelince görünecek.</p>}
     </div>
   );
 }
 
 function Empty({ nothingSelected, filtered, onReset }: { nothingSelected: boolean; filtered: boolean; onReset: () => void }) {
   return (
-    <div className="py-12">
-      <p className="text-title font-semibold">{filtered ? "Bu süzgeçlere uyan bulgu yok" : "Henüz bulgu yok"}</p>
-      <p className="mt-2 max-w-prose text-muted">
+    <div className="flex flex-col items-start gap-1 py-6">
+      <Istif tiles={[]} score={0} size={96} className="mb-5" />
+      <p className="type-heading">{filtered ? "Bu süzgeçlere uyan bulgu yok" : "Henüz bulgu yok"}</p>
+      <p className="max-w-prose text-muted">
         {nothingSelected
           ? "En az bir kategori ve bir durum seçin."
           : filtered

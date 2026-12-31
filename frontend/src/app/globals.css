@@ -198,6 +198,14 @@
     opacity: 0;
   }
 }
+.kare-belir {
+  animation: solukla 200ms ease-out;
+}
+@keyframes solukla {
+  from {
+    opacity: 0;
+  }
+}
 /* Yüklenme: yapraklar üst üste gelmeye çalışır. */
 @keyframes kapan {
   0%,
@@ -214,6 +222,21 @@
 
 .maplibregl-map {
   font: inherit !important;
+}
+.kart .maplibregl-popup-content {
+  border-radius: theme("borderRadius.lg");
+  background: theme("colors.surface");
+  color: theme("colors.ink");
+  padding: 14px 18px;
+  box-shadow: theme("boxShadow.float");
+}
+.kart .maplibregl-popup-tip {
+  border-bottom-color: theme("colors.surface") !important;
+}
+.kart .maplibregl-popup-close-button {
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
 }
 
 @media (prefers-reduced-motion: reduce) {

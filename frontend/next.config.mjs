@@ -19,10 +19,9 @@ if (existsSync(ROOT_ENV)) {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 const API_ORIGIN = API_URL.startsWith("/") ? "" : new URL(API_URL).origin;
 
-// Harita altlığı (CARTO), uydu karoları (Esri, MapTiler, IGN). Adres araması API üzerinden gider.
+// Harita altlığı (OpenFreeMap), uydu karoları (Esri, MapTiler, IGN). Adres araması API üzerinden gider.
 const MAP_HOSTS = [
-  "https://*.basemaps.cartocdn.com",
-  "https://basemaps.cartocdn.com",
+  "https://tiles.openfreemap.org",
   "https://server.arcgisonline.com",
   "https://api.maptiler.com",
   "https://data.geopf.fr",

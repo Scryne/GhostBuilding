@@ -68,7 +68,7 @@ export function SearchBox() {
       <label htmlFor="yer" className="sr-only">
         Yer adı ya da koordinat
       </label>
-      <div className="flex border border-rule-strong bg-raised focus-within:border-ink">
+      <div className="flex overflow-hidden rounded-lg bg-surface shadow-float focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-sea">
         <input
           ref={input}
           id="yer"
@@ -78,22 +78,22 @@ export function SearchBox() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Yer adı ya da 48.3055, -4.5140"
-          className="min-h-10 min-w-0 flex-1 bg-transparent px-3 text-sm placeholder:text-muted"
+          className="min-h-[3.25rem] min-w-0 flex-1 bg-transparent pl-4 text-[0.9375rem] outline-none placeholder:text-muted"
         />
         <button
           type="submit"
           disabled={!ready || busy}
           aria-label={busy ? "Aranıyor" : "Ara"}
-          className="flex min-w-11 items-center justify-center hover:bg-rule/50 disabled:opacity-55"
+          className="press flex min-w-12 items-center justify-center hover:bg-tint disabled:opacity-55"
         >
-          <Search className="size-4" aria-hidden />
+          <Search className="size-5" aria-hidden />
         </button>
       </div>
       <div role="status" className="sr-only">
         {busy ? "Aranıyor" : hits?.length ? `${hits.length} sonuç` : ""}
       </div>
       {open && (
-        <div className="absolute inset-x-0 top-full z-popover max-h-80 overflow-y-auto border border-ink bg-raised">
+        <div className="absolute inset-x-0 top-full z-popover mt-2 max-h-80 min-w-72 overflow-y-auto overscroll-contain rounded-lg bg-surface p-2 shadow-float">
           {message && (
             <p role="alert" className="p-3 text-sm">
               {message}
@@ -101,14 +101,14 @@ export function SearchBox() {
           )}
           <ul>
             {hits?.map((hit) => (
-              <li key={`${hit.lat},${hit.lng}`} className="border-b border-rule">
+              <li key={`${hit.lat},${hit.lng}`}>
                 <button
                   type="button"
                   onClick={() => {
                     flyTo(hit.lat, hit.lng, 14);
                     close();
                   }}
-                  className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-surface"
+                  className="min-h-11 w-full rounded-sm px-3 py-2 text-left text-sm hover:bg-tint"
                 >
                   {hit.display_name}
                 </button>

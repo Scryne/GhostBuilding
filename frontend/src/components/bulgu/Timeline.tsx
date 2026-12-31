@@ -10,8 +10,8 @@ import type { AnomalyHistory } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Mark";
 import { Notice } from "@/components/ui/Notice";
-import { Masa, type Frame } from "@/components/masa/Masa";
-import { Tile } from "@/components/masa/Tile";
+import { Sahne, type Frame } from "@/components/sahne/Sahne";
+import { Tile } from "@/components/istif/Tile";
 import { Section } from "./Section";
 
 const POLL_MS = 5_000;
@@ -46,7 +46,7 @@ export function Timeline({ anomalyId, dense }: { anomalyId: string; dense: boole
         </Notice>
       ) : isLoading || !data || data.status === "pending" ? (
         <div aria-busy="true">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid max-w-3xl grid-cols-4 gap-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="aspect-square" />
             ))}
@@ -78,67 +78,57 @@ function Ready({ history, dense }: { history: AnomalyHistory; dense: boolean }) 
     alt: `Esri arşiv görüntüsü, ${formatDay(s.date)}`,
   }));
   const [pair, setPair] = useState<[string, string] | null>(null);
-  const changedOn = new Set(changes.map((c) => c.date));
+  const changeOn = new Map(changes.map((c) => [c.date, c]));
 
   return (
-    <div className="space-y-4">
-      <ol
-        className={cn(
-          "grid gap-1",
-          dense ? "grid-cols-4" : "grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]"
-        )}
-        aria-label="Tarih sırasıyla arşiv görüntüleri"
-      >
+    <div className="space-y-6">
+      <ol className="flex snap-x gap-4 overflow-x-auto pb-3 pt-1" aria-label="Tarih sırasıyla arşiv görüntüleri" tabIndex={0}>
         {frames.map((f, i) => {
           const before = frames[i - 1];
-          const selected = pair?.includes(f.key);
+          const change = changeOn.get(f.key);
+          const selected = pair?.[1] === f.key || (i === 0 && pair?.[0] === f.key);
           return (
-            <li key={f.key} className="min-w-0">
+            <li key={f.key} className={cn("relative shrink-0 snap-start", dense ? "w-28" : "w-40 lg:w-48")}>
               <button
                 type="button"
                 disabled={frames.length < 2}
+                aria-pressed={selected}
                 onClick={() => setPair(before ? [before.key, f.key] : [f.key, frames[1].key])}
-                className="block w-full text-left"
+                className="press block w-full rounded-md text-left"
               >
                 <span
                   className={cn(
-                    "relative block aspect-square overflow-hidden bg-ink",
-                    selected && "outline outline-2 outline-offset-1 outline-ink"
+                    "relative block aspect-square overflow-hidden rounded-leaf bg-tint shadow-[0_0_0_2px_#fff]",
+                    selected && "shadow-[0_0_0_4px_#0B3440]"
                   )}
                 >
-                  <Tile src={f.src} alt="" sizes="160px" />
-                  {changedOn.has(f.key) && <span className="absolute inset-x-0 bottom-0 h-1 bg-mark-light" />}
+                  <Tile src={f.src} alt="" sizes="192px" small />
                 </span>
-                <span className="type-data mt-1 block truncate">{f.key.slice(0, 7).split("-").reverse().join(".")}</span>
-                <span className="sr-only">
-                  {f.label}
-                  {changedOn.has(f.key) && ", değişim görüldü"}. Bir önceki görüntüyle karşılaştır.
+                <span className="mt-3 block font-display font-bold">{f.label}</span>
+                <span className="block text-sm text-muted">
+                  {i === 0 ? "İlk görüntü" : change ? `${changeLabel(change)}, %${formatScore(change.diff_score)} fark` : "Belirgin değişim yok"}
                 </span>
+                <span className="sr-only">{before ? "Bir önceki görüntüyle karşılaştır." : "Sonraki görüntüyle karşılaştır."}</span>
               </button>
             </li>
           );
         })}
       </ol>
-      <p className="text-xs text-muted">
-        <span className="mr-1.5 inline-block h-1 w-4 bg-mark align-middle" aria-hidden />
-        Bir önceki görüntüden farklı. Karşılaştırmak için bir kareye basın.
-      </p>
+      {!pair && frames.length > 1 && <p className="text-sm">Bir önceki görüntüyle karşılaştırmak için bir kareye basın.</p>}
 
-      {pair && <Masa key={pair.join()} frames={frames.filter((f) => pair.includes(f.key))} pair={pair} dense={dense} />}
-
-      {changes.length > 0 && (
-        <ul className="divide-y divide-rule border-y border-rule text-sm">
-          {changes.map((c) => (
-            <li key={`${c.date_before}-${c.date}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
-              <span>{changeLabel(c)}</span>
-              <span className="type-data text-muted">
-                {formatDay(c.date_before)} → {formatDay(c.date)} · %{formatScore(c.diff_score)} fark
-              </span>
-            </li>
-          ))}
-        </ul>
+      {pair && (
+        <Sahne
+          key={pair.join()}
+          layout="inline"
+          initialView={dense ? "perde" : "yan"}
+          frames={frames.filter((f) => pair.includes(f.key))}
+          pair={pair}
+          leftLabel="Önceki görüntü"
+          rightLabel="Sonraki görüntü"
+        />
       )}
-      <p className="max-w-prose text-xs text-muted">
+
+      <p className="max-w-prose text-sm text-muted">
         Puana katılmaz: sıradan şehirler de yıllar içinde bu kadar değişir. Kaynak: {history.source ?? "Esri World Imagery Wayback"}.
       </p>
     </div>

@@ -56,6 +56,4 @@ export const BASEMAPS = (Object.entries(ALL) as [BasemapId, Basemap][]).filter(
 export const basemap = (id: BasemapId): Basemap => ALL[id];
 export const isBasemap = (id: string | null): id is BasemapId => BASEMAPS.some(([key]) => key === id);
 
-/** Kendi haritamızın kaynakları; her altlıkta etiketler bunlardan gelir. */
-export const MAP_CREDITS = "OpenFreeMap © OpenMapTiles, veri: © OpenStreetMap katkıcıları";
 export const RELIEF_CREDITS = "Kabartma: AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1, EU-DEM)";

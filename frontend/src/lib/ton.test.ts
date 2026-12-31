@@ -29,6 +29,20 @@ describe("renk tonunun payı", () => {
     expect(mostlyTone(share)).toBe(true);
   });
 
+  it("en ve boyu alıcıdan okunan ImageData ile de çalışır", () => {
+    class Browser {
+      constructor(readonly data: Uint8ClampedArray) {}
+      get width() {
+        return 16;
+      }
+      get height() {
+        return 16;
+      }
+    }
+    const share = toneShare(new Browser(Uint8ClampedArray.from(rgba(A).data)), new Browser(Uint8ClampedArray.from(rgba(B).data)), OPENCV);
+    expect(share?.equalized).toBeGreaterThanOrEqual(0);
+  });
+
   it("hesap kaydı tutturamazsa susar", () => {
     expect(toneShare(rgba(A), rgba(B), OPENCV + 2)).toBeNull();
   });

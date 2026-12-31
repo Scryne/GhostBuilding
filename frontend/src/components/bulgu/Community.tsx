@@ -67,8 +67,8 @@ export function Community({ anomalyId, onVoted }: { anomalyId: string; onVoted: 
             onVoted={refresh}
           />
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-4">
-            <p className="max-w-sm text-sm">Karoları incelediniz mi? Oyunuz bulgunun doğrulanmasına katılır.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface p-5">
+            <p className="max-w-sm">Karoları incelediniz mi? Oyunuz bulgunun doğrulanmasına katılır.</p>
             <LoginLink />
           </div>
         )}
@@ -103,23 +103,23 @@ function Distribution({ summary }: { summary: VerificationSummary }) {
     [VerificationVote.UNCERTAIN]: summary.uncertain_count,
   };
   const fill: Record<VerificationVote, string> = {
-    [VerificationVote.CONFIRM]: "bg-ink",
-    [VerificationVote.DENY]: "bg-raised",
-    [VerificationVote.UNCERTAIN]: "hatch bg-surface",
+    [VerificationVote.CONFIRM]: "bg-sea",
+    [VerificationVote.DENY]: "bg-sand",
+    [VerificationVote.UNCERTAIN]: "hatch bg-white",
   };
   return (
     <div>
-      <div className="flex h-5 border border-ink" aria-hidden>
-        {VOTE_ORDER.filter((v) => counts[v] > 0).map((v, i) => (
-          <div key={v} className={cn(fill[v], i > 0 && "border-l border-ink")} style={{ flexGrow: counts[v], flexBasis: 0 }} />
+      <div className="flex h-4 gap-1 overflow-hidden rounded-full" aria-hidden>
+        {VOTE_ORDER.filter((v) => counts[v] > 0).map((v) => (
+          <div key={v} className={fill[v]} style={{ flexGrow: counts[v], flexBasis: 0 }} />
         ))}
       </div>
       <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {VOTE_ORDER.map((v) => (
           <div key={v} className="flex items-center gap-1.5">
-            <span className={cn("size-3 border border-ink", fill[v])} aria-hidden />
+            <span className={cn("size-3.5 rounded-leaf", fill[v])} aria-hidden />
             <dt>{VOTES[v].label}</dt>
-            <dd className="type-data">{counts[v]}</dd>
+            <dd className="nums font-semibold">{counts[v]}</dd>
           </div>
         ))}
       </dl>
@@ -163,19 +163,19 @@ function VoteForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 bg-surface p-4">
+    <form onSubmit={submit} className="space-y-5 rounded-lg bg-surface p-5">
       <fieldset>
         <legend className="type-label mb-2">
           {previousVote ? `Oyunuz: ${VOTES[previousVote].label}. Değiştirebilirsiniz.` : "Oyunuz"}
         </legend>
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-2">
           {VOTE_ORDER.map((v) => (
             <label
               key={v}
               className={cn(
-                "relative flex min-h-16 cursor-pointer flex-col justify-center border px-2.5 py-2 transition-colors",
-                "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
-                vote === v ? "border-ink bg-ink text-white" : "border-rule-strong bg-raised hover:border-ink"
+                "relative press flex min-h-[4.5rem] cursor-pointer flex-col justify-center rounded-md px-3 py-2.5",
+                "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sea",
+                vote === v ? "bg-ink text-white" : "bg-tint hover:bg-rule"
               )}
             >
               <input
@@ -195,7 +195,7 @@ function VoteForm({
         <label htmlFor={`yorum-${anomalyId}`} className="type-label mb-1.5 flex justify-between">
           Yorum (isteğe bağlı)
           {comment.length > COMMENT_MAX - 300 && (
-            <span className="type-data text-muted">
+            <span className="nums text-muted">
               {comment.length}/{COMMENT_MAX}
             </span>
           )}
@@ -205,9 +205,9 @@ function VoteForm({
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           maxLength={COMMENT_MAX}
-          rows={2}
+          rows={3}
           placeholder="Karolarda ne gördünüz?"
-          className={cn(controlClass(false), "resize-y py-2")}
+          className={cn(controlClass(false), "resize-y py-2.5")}
         />
       </div>
       {error && <Notice tone="error">{error}</Notice>}
@@ -223,11 +223,11 @@ function Comments({ summary }: { summary: VerificationSummary }) {
   if (comments.length === 0) return null;
   return (
     <div>
-      <h3 className="type-label mb-1">Son yorumlar</h3>
-      <ul className="divide-y divide-rule border-y border-rule">
+      <h3 className="type-heading mb-2">Son yorumlar</h3>
+      <ul className="space-y-4">
         {comments.map((v) => (
-          <li key={v.id} className="py-2.5 text-sm">
-            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          <li key={v.id} className="text-[0.9375rem]">
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
               <span className="font-semibold text-ink">{v.username}</span>
               {v.is_trusted_verifier && (
                 <span className="inline-flex items-center gap-1" title="Güven puanı 55'in üstünde; oyu iki kat sayılır.">

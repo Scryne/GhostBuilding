@@ -1,0 +1,218 @@
+{
+ "Groom Lake (Area 51), ABD": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 6.28,
+  "ton_esit": 4.22
+ },
+ "Pine Gap, Avustralya": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 16.24,
+  "ton_esit": 12.53
+ },
+ "RAF Menwith Hill, Birleşik Krallık": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 46.48,
+  "ton_esit": 32.8
+ },
+ "Diego Garcia": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 9.75,
+  "ton_esit": 5.64
+ },
+ "Yongbyon, Kuzey Kore": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 33.69,
+  "ton_esit": 27.39
+ },
+ "Natanz, İran": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 60.21,
+  "ton_esit": 24.82
+ },
+ "Dimona, İsrail": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 1.21,
+  "ton_esit": 1.49
+ },
+ "Île Longue, Fransa": {
+  "cift": [
+   "ign",
+   "maptiler"
+  ],
+  "ham": 25.17,
+  "ton_esit": 19.38
+ },
+ "Istres-Le Tubé hava üssü, Fransa": {
+  "cift": [
+   "ign",
+   "maptiler"
+  ],
+  "ham": 17.16,
+  "ton_esit": 25.19
+ },
+ "Volkel hava üssü, Hollanda": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 92.1,
+  "ton_esit": 5.57
+ },
+ "Sivastopol körfezi": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 27.47,
+  "ton_esit": 23.86
+ },
+ "Brest askeri limanı, Fransa": {
+  "cift": [
+   "esri",
+   "ign"
+  ],
+  "ham": 91.21,
+  "ton_esit": 83.86
+ },
+ "Cherbourg askeri limanı, Fransa": {
+  "cift": [
+   "esri",
+   "ign"
+  ],
+  "ham": 61.93,
+  "ton_esit": 66.28
+ },
+ "Taverny hava üssü (BA 921), Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 75.52,
+  "ton_esit": 7.81
+ },
+ "Mont Verdun (BA 942), Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 31.69,
+  "ton_esit": 12.37
+ },
+ "CEA Valduc, Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 88.17,
+  "ton_esit": 44.7
+ },
+ "Marcoule nükleer sahası, Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 85.08,
+  "ton_esit": 49.65
+ },
+ "Saint-Dizier hava üssü (BA 113), Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 81.33,
+  "ton_esit": 20.93
+ },
+ "Avord hava üssü (BA 702), Fransa": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 99.83,
+  "ton_esit": 6.95
+ },
+ "Luxeuil hava üssü (BA 116), Fransa": {
+  "cift": [
+   "ign",
+   "maptiler"
+  ],
+  "ham": 37.12,
+  "ton_esit": 27.07
+ },
+ "Kadıköy, İstanbul": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 71.43,
+  "ton_esit": 67.52
+ },
+ "Berlin Mitte": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 72.04,
+  "ton_esit": 55.76
+ },
+ "Paris merkez": {
+  "cift": [
+   "esri",
+   "ign"
+  ],
+  "ham": 81.78,
+  "ton_esit": 79.59
+ },
+ "Iowa tarım alanı": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 20.65,
+  "ton_esit": 10.73
+ },
+ "Tours merkez": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 49.35,
+  "ton_esit": 41.11
+ },
+ "Reims merkez": {
+  "cift": [
+   "esri",
+   "ign"
+  ],
+  "ham": 66.31,
+  "ton_esit": 46.71
+ },
+ "Montpellier merkez": {
+  "cift": [
+   "esri",
+   "maptiler"
+  ],
+  "ham": 91.72,
+  "ton_esit": 88.67
+ }
+}

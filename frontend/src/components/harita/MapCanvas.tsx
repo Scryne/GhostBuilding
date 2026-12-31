@@ -1,37 +1,48 @@
 "use client";
 
 // Harita tuvali. Yalnız tarayıcıda, kabuk çizildikten sonra yüklenir (MapScreen → next/dynamic).
-import { useCallback, useMemo, useState } from "react";
-import Map, {
-  AttributionControl,
-  Layer,
-  Popup,
-  Source,
-  type MapLayerMouseEvent,
-  type ViewStateChangeEvent,
-} from "react-map-gl/maplibre";
-import { setWorkerUrl, type GeoJSONSource, type Map as MapLibre } from "maplibre-gl";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Map, { Layer, Marker, Popup, Source, type ViewStateChangeEvent } from "react-map-gl/maplibre";
+import { setWorkerUrl, type Map as MapLibre } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { INK, MARK } from "@/lib/domain";
+import { CATEGORIES, INK, byProvider } from "@/lib/domain";
 import { formatCoords, formatScore } from "@/lib/format";
+import { isUnusual } from "@/lib/score";
 import { tileAt, tileRing } from "@/lib/tile";
-import type { AnomalyListItem, MapBounds } from "@/lib/types";
+import { placeById, placeScore, placeTiles, quietPlacesExcept, shortName } from "@/lib/yerler";
+import type { MapBounds } from "@/lib/types";
+import { cn } from "@/lib/cn";
 import { useAnomalyDetail, useMapAnomalies } from "@/hooks/useAnomaly";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { writeUrlSearch } from "@/hooks/useUrlSearch";
-import { CategoryTag } from "@/components/ui/CategoryMark";
-import { MAP_STYLES, basemap } from "./basemaps";
-import { CLUSTER_IMAGE, MARKER_RATIO, drawMissing, markerId } from "./marker";
+import { Istif } from "@/components/istif/Istif";
+import { stackBox } from "@/components/istif/geometri";
+import { LABELS_START, mapStyle } from "./altlik";
+import { basemap } from "./basemaps";
+import { clusterPins, type Cluster, type Pin } from "./kume";
 import { INITIAL_VIEW, parseView, useMapState, viewToSearch } from "./state";
 
 // Paketleyici MapLibre 6 worker'ını yayımlamadığı için public/maplibre/ altından yüklenir
 // (scripts/copy-maplibre-worker.mjs).
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
-const POINTS = "bulgular";
-const CLUSTERS = "kumeler";
 /** Motor her taramayı bu zoom'daki tek karoda yapar (backend: analysis_zoom). */
 export const ANALYSIS_ZOOM = 16;
+const MAX_ZOOM = 19;
+const SPACER = "bosluk";
+const LABEL = 30;
+
+interface Item extends Pin {
+  id: string;
+  kind: "bulgu" | "yer";
+  lat: number;
+  lng: number;
+  name: string;
+  note: string;
+  tiles: { provider: string; image_url: string }[];
+  size: number;
+}
 
 function readBounds(map: MapLibre): MapBounds {
   const b = map.getBounds();
@@ -44,29 +55,88 @@ const square = (lat: number, lng: number) => ({
   geometry: { type: "Polygon" as const, coordinates: [tileRing(tileAt(lat, lng, ANALYSIS_ZOOM))] },
 });
 
-export default function MapCanvas() {
-  const { mapRef, search, setReady, bounds, setBounds, selectedId, select, categories, minScore, basemapId } = useMapState();
-  const { data } = useMapAnomalies(bounds, minScore);
-  const { data: selected } = useAnomalyDetail(selectedId);
-  const [hover, setHover] = useState<AnomalyListItem | null>(null);
-  const [center, setCenter] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+/** Dünya pikseli: kümeleme haritanın o anki kaymasından bağımsızdır. */
+function worldPixel(lat: number, lng: number, zoom: number) {
+  const n = 512 * 2 ** zoom;
+  return { x: ((lng + 180) / 360) * n, y: ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n };
+}
 
-  const visible = useMemo(() => (data?.data ?? []).filter((a) => categories.includes(a.category)), [data, categories]);
-  const points = useMemo(
+export default function MapCanvas() {
+  const state = useMapState();
+  const { mapRef, search, setReady, bounds, setBounds, selectedId, select, placeId, selectPlace, basemapId, showQuiet, minScore } = state;
+  const { data } = useMapAnomalies(bounds, state);
+  const { data: selected } = useAnomalyDetail(selectedId);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [center, setCenter] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  const [hover, setHover] = useState<Item | null>(null);
+  const [members, setMembers] = useState<Cluster<Item> | null>(null);
+
+  const start = useMemo(() => (search === null ? null : (parseView(search) ?? { ...INITIAL_VIEW, zoom: wide ? INITIAL_VIEW.zoom : 4.2 })), [search, wide]);
+  const level = zoom ?? start?.zoom ?? INITIAL_VIEW.zoom;
+  const place = placeById(placeId);
+
+  const items = useMemo<Item[]>(() => {
+    const unit = wide ? 1 : 0.82;
+    const make = (i: Omit<Item, keyof Pin | "size"> & { score: number }): Item => {
+      const size = (isUnusual(i.score) ? 66 : i.score > 0 ? 50 : 34) * unit;
+      const box = stackBox(size, Math.max(1, i.tiles.length), i.score);
+      return { ...i, ...worldPixel(i.lat, i.lng, level), key: `${i.kind}-${i.id}`, size, width: Math.max(box.width, i.score > 0 ? 84 : 0), height: box.height + (i.score > 0 ? LABEL : 0) };
+    };
+    const records = data?.data ?? [];
+    const quiet = showQuiet ? quietPlacesExcept(records).filter((p) => placeScore(p) >= minScore) : [];
+    return [
+      ...records.map((a) =>
+        make({
+          id: a.id,
+          kind: "bulgu",
+          lat: a.lat,
+          lng: a.lng,
+          score: a.confidence_score,
+          name: a.location_label ?? a.title ?? "Adsız konum",
+          note: CATEGORIES[a.category].label,
+          tiles: byProvider(a.tiles ?? []),
+        })
+      ),
+      ...quiet.map((p) =>
+        make({
+          id: p.id,
+          kind: "yer",
+          lat: p.lat,
+          lng: p.lng,
+          score: placeScore(p),
+          name: p.short,
+          note: "Referans yeri, çizginin altında",
+          tiles: placeTiles(p),
+        })
+      ),
+    ];
+  }, [data, showQuiet, minScore, level, wide]);
+
+  const selectedKey = selectedId ? `bulgu-${selectedId}` : placeId ? `yer-${placeId}` : null;
+  const clusters = useMemo(() => clusterPins(items, selectedKey), [items, selectedKey]);
+  const spacers = useMemo(
     () => ({
       type: "FeatureCollection" as const,
-      features: visible.map((a) => ({
+      features: clusters.map(({ lead }) => ({
         type: "Feature" as const,
-        properties: { id: a.id, icon: markerId(a.category), score: a.confidence_score },
-        geometry: { type: "Point" as const, coordinates: [a.lng, a.lat] },
+        properties: { w: lead.width / 16, h: lead.height / 16, score: lead.score },
+        geometry: { type: "Point" as const, coordinates: [lead.lng, lead.lat] },
       })),
     }),
-    [visible]
+    [clusters]
   );
+
+  // Panel haritanın üstünde durur: "merkez" (nişan) görünen alanın ortasıdır.
+  const padding = useMemo(() => (wide ? { top: 0, bottom: 0, left: 0, right: 460 } : { top: 60, bottom: 220, left: 0, right: 0 }), [wide]);
+  useEffect(() => {
+    mapRef.current?.getMap().jumpTo({ padding });
+  }, [padding, mapRef]);
 
   const settle = useCallback(
     (map: MapLibre) => {
       setBounds(readBounds(map));
+      setZoom(map.getZoom());
       const c = map.getCenter().wrap();
       setCenter({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
     },
@@ -76,77 +146,80 @@ export default function MapCanvas() {
   const onMoveEnd = (e: ViewStateChangeEvent) => {
     settle(e.target);
     const c = e.target.getCenter().wrap();
-    const view = { latitude: c.lat, longitude: c.lng, zoom: e.target.getZoom() };
-    writeUrlSearch(viewToSearch(window.location.search, view), "replace");
+    writeUrlSearch(viewToSearch(window.location.search, { latitude: c.lat, longitude: c.lng, zoom: e.target.getZoom() }), "replace");
   };
 
-  const onHover = (e: MapLayerMouseEvent) => {
-    const id = e.features?.find((f) => f.layer.id === POINTS)?.properties?.id as string | undefined;
-    e.target.getCanvas().style.cursor = e.features?.length ? "pointer" : "crosshair";
-    setHover((prev) => (prev?.id === id ? prev : (visible.find((a) => a.id === id) ?? null)));
+  const open = (item: Item) => {
+    setMembers(null);
+    setHover(null);
+    if (item.kind === "bulgu") select(item.id);
+    else selectPlace(item.id);
   };
 
-  const onClick = (e: MapLayerMouseEvent) => {
-    const feature = e.features?.[0];
-    if (!feature) return;
-    if (feature.layer.id === CLUSTERS && feature.geometry.type === "Point") {
-      const target = feature.geometry.coordinates as [number, number];
-      const source = e.target.getSource("anomalies") as GeoJSONSource | undefined;
-      source
-        ?.getClusterExpansionZoom(feature.properties?.cluster_id as number)
-        .then((zoom) => mapRef.current?.easeTo({ center: target, zoom: zoom + 0.5, duration: 600 }))
-        .catch(() => undefined); // küme bu arada yeniden hesaplanmış: tıklama boşa düşer
+  const press = (cluster: Cluster<Item>) => {
+    if (cluster.rest.length === 0) {
+      open(cluster.lead);
       return;
     }
-    if (feature.properties?.id) {
-      setHover(null);
-      select(feature.properties.id as string);
+    const all = [cluster.lead, ...cluster.rest];
+    const [lats, lngs] = [all.map((i) => i.lat), all.map((i) => i.lng)];
+    const [w, e, s, n] = [Math.min(...lngs), Math.max(...lngs), Math.min(...lats), Math.max(...lats)];
+    // Aynı karodaki kayıtlar yakınlaşınca da ayrılmaz: üyeleri listele.
+    const a = worldPixel(n, w, MAX_ZOOM - 1);
+    const b = worldPixel(s, e, MAX_ZOOM - 1);
+    if (level >= MAX_ZOOM - 1 || Math.hypot(a.x - b.x, a.y - b.y) < 90) {
+      setMembers(cluster);
+      return;
     }
+    mapRef.current?.fitBounds([w, s, e, n], {
+      padding: { top: 150, bottom: 90, left: 90, right: 90 },
+      maxZoom: MAX_ZOOM - 1,
+      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700,
+    });
   };
 
-  if (search === null) return null;
   const raster = basemap(basemapId);
+  const dark = basemapId !== "light";
+  const style = useMemo(() => (typeof window === "undefined" ? undefined : mapStyle(dark, window.location.origin)), [dark]);
+  if (start === null) return null;
+  const outlined = selected ?? place;
 
   return (
     <Map
       ref={mapRef}
-      initialViewState={parseView(search) ?? INITIAL_VIEW}
-      mapStyle={basemapId === "light" ? MAP_STYLES.light : MAP_STYLES.dark}
-      interactiveLayerIds={[POINTS, CLUSTERS]}
-      onLoad={(e) => {
-        const map = e.target;
-        map.getCanvas().style.cursor = "crosshair";
-        settle(map);
-        setReady(true);
-      }}
+      initialViewState={{ ...start, padding }}
+      mapStyle={style}
       onStyleData={(e) => {
-        // Çözücü haritaya bağlıdır, stile değil: altlık değişse de işaretler yeniden çizilir.
         const map = e.target;
-        map.setMissingStyleImageResolver((id) => {
-          const image = drawMissing(id);
-          if (image && !map.hasImage(id)) map.addImage(id, image, { pixelRatio: MARKER_RATIO });
-        });
-        // CARTO ülke adlarını tarayıcının diline göre büyütür: Türkçede "BELGİUM" çıkar.
-        for (const layer of map.getStyle()?.layers ?? []) {
-          if (layer.type === "symbol" && map.getLayoutProperty(layer.id, "text-transform")) {
-            map.setLayoutProperty(layer.id, "text-transform", undefined);
-          }
+        if (!map.hasImage(SPACER)) map.addImage(SPACER, { width: 16, height: 16, data: new Uint8Array(16 * 16 * 4) });
+        // "load" bütün kaynakları bekler; vektör kaynağı düşse de denetimler açılmalı.
+        if (center === null) {
+          map.getCanvas().style.cursor = "crosshair";
+          settle(map);
+          setReady(true);
         }
       }}
+      onError={() => undefined} // Düşen karo haritayı durdurmaz; kabartma ve işaretler kalır.
+      onZoom={(e) => {
+        const z = e.viewState.zoom;
+        if (Math.abs(z - level) > 0.2) setZoom(z);
+      }}
       onMoveEnd={onMoveEnd}
-      onMouseMove={onHover}
-      onMouseOut={() => setHover(null)}
-      onClick={onClick}
+      onClick={() => setMembers(null)}
       attributionControl={false}
       minZoom={2}
-      maxZoom={19}
+      maxZoom={MAX_ZOOM}
+      maxPitch={60}
       dragRotate={false}
       pitchWithRotate={false}
       touchPitch={false}
       style={{ width: "100%", height: "100%" }}
     >
-      {/* Kaynak atıfları kullanım koşulu gereği her altlıkta görünür. */}
-      <AttributionControl compact position="top-right" />
+      {raster.tiles && (
+        <Source key={basemapId} id={`altlik-${basemapId}`} type="raster" tiles={raster.tiles} tileSize={256} maxzoom={raster.maxzoom}>
+          <Layer id={`altlik-${basemapId}`} type="raster" beforeId={LABELS_START} />
+        </Source>
+      )}
 
       {/* Taramanın bakacağı karo: kullanıcı neyi taradığını görür. */}
       <Source
@@ -154,81 +227,120 @@ export default function MapCanvas() {
         type="geojson"
         data={{ type: "FeatureCollection", features: center && center.zoom >= 12 ? [square(center.lat, center.lng)] : [] }}
       >
-        <Layer id="tarama-karosu" type="line" paint={{ "line-color": "#fff", "line-width": 4, "line-opacity": 0.85 }} />
-        <Layer id="tarama-cizgi" type="line" paint={{ "line-color": INK, "line-width": 1.5, "line-dasharray": [3, 2] }} />
+        <Layer id="tarama-karosu" type="line" paint={{ "line-color": "#fff", "line-width": 6 }} />
+        <Layer id="tarama-cizgi" type="line" paint={{ "line-color": INK, "line-width": 2, "line-dasharray": [3, 2] }} />
       </Source>
 
-      <Source
-        id="secili"
-        type="geojson"
-        data={{ type: "FeatureCollection", features: selected ? [square(selected.lat, selected.lng)] : [] }}
-      >
-        <Layer id="secili-zemin" type="line" paint={{ "line-color": "#fff", "line-width": 5 }} />
-        <Layer id="secili-karo" type="line" paint={{ "line-color": MARK, "line-width": 2.5 }} />
+      <Source id="secili" type="geojson" data={{ type: "FeatureCollection", features: outlined ? [square(outlined.lat, outlined.lng)] : [] }}>
+        <Layer id="secili-zemin" type="line" paint={{ "line-color": "#fff", "line-width": 8 }} />
+        <Layer id="secili-karo" type="line" paint={{ "line-color": INK, "line-width": 4 }} />
       </Source>
 
-      <Source id="anomalies" type="geojson" data={points} cluster clusterMaxZoom={13} clusterRadius={42}>
-        <Layer
-          id={CLUSTERS}
-          type="symbol"
-          filter={["has", "point_count"]}
-          layout={{
-            "icon-image": CLUSTER_IMAGE,
-            "icon-size": ["step", ["get", "point_count"], 1, 10, 1.2, 50, 1.45],
-            "icon-allow-overlap": true,
-            "text-field": ["get", "point_count_abbreviated"],
-            "text-font": ["Open Sans Bold"],
-            "text-size": 13,
-            "text-allow-overlap": true,
-          }}
-          paint={{ "text-color": "#fff" }}
-        />
-        <Layer
-          id={`${POINTS}-secili`}
-          type="circle"
-          filter={["==", ["get", "id"], selectedId ?? ""]}
-          paint={{ "circle-radius": 19, "circle-opacity": 0, "circle-stroke-width": 3, "circle-stroke-color": MARK }}
-        />
-        <Layer
-          id={POINTS}
-          type="symbol"
-          filter={["!", ["has", "point_count"]]}
-          layout={{
-            "icon-image": ["get", "icon"],
-            "icon-size": ["interpolate", ["linear"], ["get", "score"], 50, 0.95, 100, 1.35],
-            "icon-allow-overlap": true,
-            "symbol-sort-key": ["get", "score"],
-          }}
-        />
+      {/* Görünmez yer tutucular: yer adları istiflerin altında yarım kalmaz, başka yere kayar ya da çekilir. */}
+      <Source id="istif-yeri" type="geojson" data={spacers}>
+        {[0, 1].map((row) => (
+          <Layer
+            key={row}
+            id={`istif-yeri-${row}`}
+            type="symbol"
+            filter={[">", ["get", "h"], ["*", ["get", "w"], row]]}
+            layout={{
+              "icon-image": SPACER,
+              "icon-size": ["get", "w"],
+              "icon-offset": [0, -16 * (row + 0.5)],
+              "icon-allow-overlap": true,
+            }}
+          />
+        ))}
       </Source>
 
-      {/* En sonda durur: altına gireceği katman ondan önce eklenmiş olmalı. */}
-      {raster.tiles && (
-        <Source
-          key={basemapId}
-          id={`altlik-${basemapId}`}
-          type="raster"
-          tiles={raster.tiles}
-          tileSize={256}
-          maxzoom={raster.maxzoom}
-          attribution={raster.attribution}
+      {clusters.map((c) => (
+        <Marker
+          key={c.lead.key}
+          longitude={c.lead.lng}
+          latitude={c.lead.lat}
+          anchor="bottom"
+          style={{ zIndex: c.lead.key === selectedKey ? 3 : isUnusual(c.lead.score) ? 2 : 1 }}
         >
-          <Layer id={`altlik-${basemapId}`} type="raster" beforeId="tarama-karosu" />
-        </Source>
+          <Pinned cluster={c} selected={c.lead.key === selectedKey} onPress={() => press(c)} onHover={setHover} />
+        </Marker>
+      ))}
+
+      {hover && !members && (
+        <Popup longitude={hover.lng} latitude={hover.lat} closeButton={false} closeOnClick={false} anchor="top" offset={8} maxWidth="280px" className="kart">
+          <p className="font-display text-base font-bold leading-snug">{hover.name}</p>
+          <p className="text-sm text-muted">{hover.note}</p>
+          <p className="nums mt-1 flex justify-between gap-5 text-sm">
+            <span className="text-muted">{formatCoords(hover.lat, hover.lng)}</span>
+            <span className="font-semibold">{formatScore(hover.score)} / 100</span>
+          </p>
+        </Popup>
       )}
 
-      {hover && (
-        <Popup longitude={hover.lng} latitude={hover.lat} closeButton={false} closeOnClick={false} offset={18} maxWidth="260px">
-          <div className="space-y-1 bg-raised p-3 font-sans text-sm text-ink">
-            <CategoryTag category={hover.category} />
-            <p className="font-semibold leading-snug">{hover.location_label ?? hover.title ?? "Adsız konum"}</p>
-            <p className="type-data flex justify-between gap-4 text-muted">
-              <span>{formatCoords(hover.lat, hover.lng)}</span>
-              <span className="text-ink">{formatScore(hover.confidence_score)} / 100</span>
-            </p>
-          </div>
+      {members && (
+        <Popup longitude={members.lead.lng} latitude={members.lead.lat} closeOnClick={false} onClose={() => setMembers(null)} anchor="top" offset={8} maxWidth="300px" className="kart">
+          <p className="pr-8 font-display text-base font-bold">Bu karoda {members.rest.length + 1} kayıt</p>
+          <ul className="mt-2 max-h-56 overflow-y-auto">
+            {[members.lead, ...members.rest].map((i) => (
+              <li key={i.key}>
+                <button type="button" onClick={() => open(i)} className="flex min-h-11 w-full items-center justify-between gap-4 rounded-sm px-2 text-left text-sm font-semibold hover:bg-tint">
+                  <span className="truncate">{i.name}</span>
+                  <span className="nums">{formatScore(i.score)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </Popup>
       )}
     </Map>
+  );
+}
+
+function Pinned({
+  cluster,
+  selected,
+  onPress,
+  onHover,
+}: {
+  cluster: Cluster<Item>;
+  selected: boolean;
+  onPress: () => void;
+  onHover: (item: Item | null) => void;
+}) {
+  const { lead, rest } = cluster;
+  const labelled = lead.score > 0 || selected || rest.length > 0;
+  return (
+    <button
+      type="button"
+      aria-label={
+        rest.length > 0
+          ? `${lead.name} ve ${rest.length} yer daha. Yakınlaştır.`
+          : `${lead.name}, ${lead.note}, puan ${formatScore(lead.score)}`
+      }
+      aria-pressed={selected}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPress();
+      }}
+      onMouseEnter={() => onHover(rest.length ? null : lead)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(rest.length ? null : lead)}
+      onBlur={() => onHover(null)}
+      className={cn("press group flex min-w-11 flex-col items-center rounded-md pt-2", selected && "[&_.leaf]:shadow-[0_0_0_2.5px_#0B3440]")}
+    >
+      <Istif tiles={lead.tiles} score={lead.score} size={lead.size} />
+      {labelled && (
+        <span
+          className={cn(
+            "nums -mt-1 flex max-w-40 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[0.8125rem] font-semibold shadow-pill",
+            selected ? "bg-ink text-white" : "bg-surface text-ink"
+          )}
+        >
+          <span className="truncate">{shortName(lead.name, lead.lat, lead.lng)}</span>
+          {isUnusual(lead.score) && <span className={selected ? "" : "text-mark"}>{Math.round(lead.score)}</span>}
+          {rest.length > 0 && <span className={cn("rounded-full px-1.5", selected ? "bg-white/20" : "bg-rule")}>+{rest.length}</span>}
+        </span>
+      )}
+    </button>
   );
 }

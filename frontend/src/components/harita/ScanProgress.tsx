@@ -10,7 +10,7 @@ import { Loading } from "@/components/ui/Mark";
 import { toast } from "@/components/ui/Toast";
 import { useMapState } from "./state";
 
-/** Süren taramayı gösterir; bitince listeyi tazeler ve bulunan ilk bulguyu masaya koyar. */
+/** Süren taramayı gösterir; bitince listeyi tazeler ve bulunan ilk bulguyu açar. */
 export function ScanProgress({ taskId }: { taskId: string }) {
   const { setScanTaskId, select } = useMapState();
   const { mutate } = useSWRConfig();
@@ -48,7 +48,7 @@ export function ScanProgress({ taskId }: { taskId: string }) {
 
   const progress = data?.progress_percent ?? 0;
   return (
-    <div className="absolute inset-x-3 top-3 z-dock border border-ink bg-raised sm:left-auto sm:w-80">
+    <div className="pointer-events-auto w-full overflow-hidden rounded-lg bg-surface shadow-float sm:w-80">
       <div className="flex items-start gap-2 pl-4">
         <div className="min-w-0 flex-1 py-3">
           <Loading label={data?.status === "pending" || !data ? "Sırada bekliyor" : "Karşılaştırılıyor"} className="text-ink" />
@@ -57,7 +57,7 @@ export function ScanProgress({ taskId }: { taskId: string }) {
           </p>
         </div>
         <IconButton label="Bildirimi gizle; tarama arka planda sürer" onClick={() => setScanTaskId(null)}>
-          <X className="size-4" aria-hidden />
+          <X className="size-5" aria-hidden />
         </IconButton>
       </div>
       <div
@@ -66,9 +66,9 @@ export function ScanProgress({ taskId }: { taskId: string }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={progress}
-        className="h-1 bg-rule"
+        className="h-1.5 bg-rule"
       >
-        <div className="h-full origin-left bg-ink transition-transform" style={{ transform: `scaleX(${Math.max(progress, 3) / 100})` }} />
+        <div className="h-full origin-left bg-sea transition-transform" style={{ transform: `scaleX(${Math.max(progress, 3) / 100})` }} />
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 "use client";
 
 // Harita ekranının durumu. Seçili bulgu ve görünüm adres çubuğunda yaşar (?a=&lat=&lng=&z=),
-// süzgeç ve altlık da öyle (?kategori=&puan=&altlik=&referans=0): bağlantı paylaşılır, geri tuşu seçimi geri alır. MapLibre'den yalnız tip alınır; kabuk harita
-// yüklenmeden sunucuda çizilir.
+// süzgeç ve altlık da öyle (?kategori=&puan=&altlik=&referans=0): bağlantı paylaşılır, geri tuşu
+// seçimi geri alır. MapLibre'den yalnız tip alınır; kabuk harita yüklenmeden sunucuda çizilir.
 import {
   createContext,
   useCallback,
@@ -21,7 +21,7 @@ import { useUrlSearch, writeUrlSearch } from "@/hooks/useUrlSearch";
 import { isBasemap, type BasemapId } from "./basemaps";
 
 // Referans taramasının bulguları Batı Avrupa'da; ilk açılış onları gösterir.
-export const INITIAL_VIEW: MapViewport = { latitude: 49.4, longitude: 4.4, zoom: 4.9 };
+export const INITIAL_VIEW: MapViewport = { latitude: 46.7, longitude: 0.9, zoom: 4.5 };
 
 /** Adresteki görünüm; koordinat yoksa ya da bozuksa null. */
 export function parseView(search: string): MapViewport | null {

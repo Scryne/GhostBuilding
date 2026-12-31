@@ -40,8 +40,8 @@ export function UsernameForm({ user }: { user: UserProfile }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <h3 className="font-semibold">Kullanıcı adı</h3>
+    <form onSubmit={onSubmit} noValidate className="max-w-md space-y-5">
+      <h3 className="type-heading">Kullanıcı adı</h3>
       {failure && <Notice tone="error">{failure}</Notice>}
       <Field
         id="profil-ad"
@@ -91,8 +91,8 @@ export function PasswordForm({ email }: { email: string }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <h3 className="font-semibold">Şifre</h3>
+    <form onSubmit={onSubmit} noValidate className="max-w-md space-y-5">
+      <h3 className="type-heading">Şifre</h3>
       {failure && <Notice tone="error">{failure}</Notice>}
       {/* Şifre yöneticisi hangi hesabın şifresinin değiştiğini buradan anlar. */}
       <input type="text" name="email" autoComplete="username" value={email} readOnly hidden />

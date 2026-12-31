@@ -57,7 +57,8 @@ export function matchTone(img: Pixels, target: Pixels): Pixels {
     const gain = s1 / Math.max(s0, 1e-6);
     for (let i = c; i < data.length; i += 4) data[i] = (img.data[i] - m0) * gain + m1;
   }
-  return { ...img, data };
+  // ImageData'nın en ve boyu kendi alanı değildir; yayma (...) onları düşürür.
+  return { data, width: img.width, height: img.height };
 }
 
 export interface ToneShare {

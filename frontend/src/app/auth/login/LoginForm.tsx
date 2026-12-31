@@ -76,7 +76,7 @@ export default function LoginForm() {
         />
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-            <input type="checkbox" className="size-4 accent-ink" {...register("remember")} />
+            <input type="checkbox" className="size-5 accent-sea" {...register("remember")} />
             Beni hatırla
           </label>
           <Link href="/auth/forgot-password" className="link flex min-h-11 items-center text-sm">

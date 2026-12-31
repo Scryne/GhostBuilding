@@ -3,7 +3,7 @@ import { AnomalyCategory, AnomalyStatus, VerificationVote, type AnomalyDetail } 
 
 // Hex değerleri DESIGN.md ile aynıdır. MapLibre ve OG görseli Tailwind sınıfı okuyamaz.
 export const INK = "#0B3440";
-export const MARK = "#C8320E";
+export const MARK_BRIGHT = "#F0532C";
 
 export interface CategoryMeta {
   label: string;

@@ -37,6 +37,8 @@ export interface ReferencePlace {
   flagged: boolean;
   osm: number | null;
   ml: number | null;
+  /** Renk tonu eşitlenince kalan piksel farkı (%); yalnız iki kaynaklı yerde. */
+  tone: number | null;
 }
 
 export const REFERENCE_PLACES = raw.places as ReferencePlace[];
@@ -56,10 +58,26 @@ export function placeScore(p: Pick<ReferencePlace, "diff" | "blur">): number {
 export const placeById = (id: string | null) => REFERENCE_PLACES.find((p) => p.id === id) ?? null;
 export const placeTiles = (p: ReferencePlace) => p.providers.map((provider) => ({ provider, image_url: `/karo/${p.id}_${provider}.webp` }));
 
+/** Referans yerinin kısa adı; başka kayıtta adın ilk parçası. */
+export function shortName(name: string, lat: number, lng: number): string {
+  const { x, y } = tileAt(lat, lng, 16);
+  return REFERENCE_PLACES.find((p) => p.x === x && p.y === y)?.short ?? name.split(/[,(]/)[0].trim();
+}
+
 /** Verilen kayıtlardan biriyle aynı karoda olan referans yeri ikinci kez gösterilmez. */
 export function quietPlacesExcept(records: readonly { lat: number; lng: number }[]): ReferencePlace[] {
   const taken = new Set(records.map((r) => tileAt(r.lat, r.lng, 16)).map((t) => `${t.x}/${t.y}`));
   return QUIET_PLACES.filter((p) => !taken.has(`${p.x}/${p.y}`));
+}
+
+/**
+ * Kayıt, referans taramasındaki ölçümün kendisiyse o yerin motorla ölçülmüş ton değeri. Motor karoları
+ * hizalayıp ölçtüğünde tarayıcı sayıyı yeniden kuramaz; buradaki değer o hizalamayla ölçüldü.
+ */
+export function measuredTone(lat: number, lng: number, recorded: number): number | null {
+  const { x, y } = tileAt(lat, lng, 16);
+  const p = REFERENCE_PLACES.find((q) => q.x === x && q.y === y);
+  return p && Math.abs(p.rawDiff - recorded) < 0.05 ? p.tone : null;
 }
 
 /** "ölçülen 20 sıradan Fransız yerinin 19'u": çizgi (p99) örneklemle anlatılır. */

@@ -19,7 +19,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 0,
-   "ml": 0
+   "ml": 0,
+   "tone": 4.22
   },
   {
    "id": "pine-gap",
@@ -40,7 +41,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 55,
-   "ml": 79
+   "ml": 79,
+   "tone": 12.53
   },
   {
    "id": "menwith-hill",
@@ -61,7 +63,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 38,
-   "ml": 39
+   "ml": 39,
+   "tone": 32.8
   },
   {
    "id": "diego-garcia",
@@ -82,7 +85,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 0,
-   "ml": 0
+   "ml": 0,
+   "tone": 5.64
   },
   {
    "id": "yongbyon",
@@ -103,7 +107,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 18,
-   "ml": null
+   "ml": null,
+   "tone": 27.39
   },
   {
    "id": "natanz",
@@ -124,7 +129,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 8,
-   "ml": null
+   "ml": null,
+   "tone": 24.82
   },
   {
    "id": "dimona",
@@ -145,7 +151,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 20,
-   "ml": 91
+   "ml": 91,
+   "tone": 1.49
   },
   {
    "id": "ile-longue",
@@ -167,7 +174,8 @@
    "blur": 45.52,
    "flagged": false,
    "osm": 1,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "istres-le-tube",
@@ -189,7 +197,8 @@
    "blur": 32.13,
    "flagged": false,
    "osm": 0,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "volkel",
@@ -210,7 +219,8 @@
    "blur": 0.0,
    "flagged": true,
    "osm": 1,
-   "ml": 0
+   "ml": 0,
+   "tone": 5.57
   },
   {
    "id": "sivastopol",
@@ -231,7 +241,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 40,
-   "ml": 55
+   "ml": 55,
+   "tone": 23.86
   },
   {
    "id": "brest",
@@ -253,7 +264,8 @@
    "blur": 12.05,
    "flagged": false,
    "osm": 371,
-   "ml": 1
+   "ml": 1,
+   "tone": null
   },
   {
    "id": "cherbourg",
@@ -275,7 +287,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 158,
-   "ml": 35
+   "ml": 35,
+   "tone": null
   },
   {
    "id": "taverny",
@@ -297,7 +310,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 318,
-   "ml": 182
+   "ml": 182,
+   "tone": null
   },
   {
    "id": "mont-verdun",
@@ -319,7 +333,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 6,
-   "ml": 8
+   "ml": 8,
+   "tone": null
   },
   {
    "id": "valduc",
@@ -341,7 +356,8 @@
    "blur": 38.82,
    "flagged": false,
    "osm": 15,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "marcoule",
@@ -363,7 +379,8 @@
    "blur": 12.05,
    "flagged": false,
    "osm": 25,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "saint-dizier",
@@ -385,7 +402,8 @@
    "blur": 25.44,
    "flagged": false,
    "osm": 4,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "avord",
@@ -407,7 +425,8 @@
    "blur": 12.05,
    "flagged": true,
    "osm": 0,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "luxeuil",
@@ -429,7 +448,8 @@
    "blur": 32.13,
    "flagged": false,
    "osm": 7,
-   "ml": 0
+   "ml": 0,
+   "tone": null
   },
   {
    "id": "kadikoy",
@@ -450,7 +470,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 713,
-   "ml": 322
+   "ml": 322,
+   "tone": 67.52
   },
   {
    "id": "berlin",
@@ -471,7 +492,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 9,
-   "ml": 7
+   "ml": 7,
+   "tone": 55.76
   },
   {
    "id": "paris",
@@ -493,7 +515,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 91,
-   "ml": 30
+   "ml": 30,
+   "tone": null
   },
   {
    "id": "iowa",
@@ -514,7 +537,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 4,
-   "ml": 2
+   "ml": 2,
+   "tone": 10.73
   },
   {
    "id": "tours",
@@ -536,7 +560,8 @@
    "blur": 12.05,
    "flagged": false,
    "osm": 467,
-   "ml": 61
+   "ml": 61,
+   "tone": null
   },
   {
    "id": "reims",
@@ -558,7 +583,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 436,
-   "ml": 61
+   "ml": 61,
+   "tone": null
   },
   {
    "id": "montpellier",
@@ -580,7 +606,8 @@
    "blur": 0.0,
    "flagged": false,
    "osm": 647,
-   "ml": 107
+   "ml": 107,
+   "tone": null
   }
  ],
  "baseline": {
