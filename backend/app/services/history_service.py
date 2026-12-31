@@ -3,8 +3,8 @@ history_service.py — Bir bulgunun konumu için Esri Wayback zaman serisi (kan�
 
 Tarihsel değişim puanı ölçüldü ve anomali sinyali olarak kullanılamaz (docs/algorithms.md,
 docs/calibration-history-z16.json): Esri sıradan şehirleri sık yeniler, her yeni çekim "yapı
-belirdi/kayboldu" sayılır; 60 sıradan konumun ham skor medyanı 95/100, p90'ı 100. Referans
-tesislerin çoğu kontrol şehirlerinden düşük çıktı (Groom Lake 3, Kadıköy 100). Bu yüzden zaman
+belirdi/kayboldu" sayılır; 60 sıradan konumun ham skor medyanı 100/100. Referans tesislerin
+medyanı (46) kontrol şehirlerininkinden (100) düşük çıktı. Bu yüzden zaman
 serisi bulgu sayfasında insan incelemesi için gösterilir: konumun yıllar içindeki görüntüleri ve
 görüntünün değiştiği tarihler.
 """

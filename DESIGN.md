@@ -1,86 +1,178 @@
 ---
 version: alpha
 name: GhostBuilding
-description: Uydu kaynakları arasındaki farkları, kanıt karolarını öne koyarak gösteren karanlık harita arayüzü.
+description: Aynı yerin farklı uydu kaynaklarındaki karolarını ışıklı bir masada yan yana inceleten, açık zeminli kanıt arayüzü.
 colors:
-  primary: "#1A3A5C"
-  background: "#0F1117"
-  surface: "#181A20"
-  card: "#1E2028"
-  border: "#2A2D38"
-  foreground: "#F0F2F5"
-  muted: "#8B8FA3"
-  muted-foreground: "#8B90A5"
-  secondary: "#4A7CF7"
-  accent: "#E63946"
-  censored: "#F4C95D"
-  discrepancy: "#6CB4EE"
-  ghost: "#F4A261"
-  concealed: "#B79CFF"
+  primary: "#12171A"
+  on-primary: "#FFFFFF"
+  background: "#E9ECEE"
+  surface: "#F6F7F8"
+  raised: "#FFFFFF"
+  ink: "#12171A"
+  muted: "#4F5A62"
+  rule: "#C6CDD2"
+  rule-strong: "#6E7A83"
+  mark: "#B0105F"
+  mark-light: "#FF5CAB"
+  error: "#9A2A12"
+  error-soft: "#F7E6E1"
+  censored: "#8A5200"
+  discrepancy: "#1D5CB8"
+  ghost: "#0B7063"
+  concealed: "#6640B0"
 typography:
-  sans:
-    fontFamily: Inter
-  mono:
-    fontFamily: JetBrains Mono
+  display:
+    fontFamily: Archivo
+    fontSize: 2.75rem
+    fontWeight: 640
+    lineHeight: 1.06
+    letterSpacing: -0.022em
+  title:
+    fontFamily: Archivo
+    fontSize: 1.375rem
+    fontWeight: 620
+    lineHeight: 1.2
+  body:
+    fontFamily: Archivo
+    fontSize: 0.9375rem
+    fontWeight: 400
+    lineHeight: 1.55
+  label:
+    fontFamily: Archivo
+    fontSize: 0.8125rem
+    fontWeight: 560
+    lineHeight: 1.35
+  data:
+    fontFamily: IBM Plex Mono
+    fontSize: 0.8125rem
+    fontWeight: 400
+    lineHeight: 1.45
 rounded:
-  2xl: 1rem
-  3xl: 1.25rem
-  4xl: 1.5rem
+  none: 0px
+  sm: 2px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 16px
+  lg: 24px
+  xl: 40px
+  2xl: 72px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 44px
+    padding: 0 18px
+  button-secondary:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 44px
+    padding: 0 18px
+  page:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.ink}"
+  sheet:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.muted}"
+  note-error:
+    backgroundColor: "{colors.error-soft}"
+    textColor: "{colors.error}"
+  annotation:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.mark}"
+  annotation-on-image:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.mark-light}"
+  divider:
+    backgroundColor: "{colors.rule}"
+    height: 1px
+  field-border:
+    backgroundColor: "{colors.rule-strong}"
+    height: 1px
+  category-censored:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.censored}"
+  category-discrepancy:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.discrepancy}"
+  category-ghost:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ghost}"
+  category-concealed:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.concealed}"
 ---
 
 ## Overview
 
-GhostBuilding aynı konumun farklı uydu kaynaklarındaki karolarını karşılaştırır ve sıradan
-konumlara göre sıra dışı olan farkları işaretler. Arayüzün tek işi, bir bulgunun neden
-işaretlendiğini kanıtla göstermektir. Karolar yan yana durur, puanın yanında taban çizgisi
-görünür, kapalı sinyaller gerekçesiyle yazılır. Ton gece vardiyasındaki bir analiz masasıdır:
-karanlık harita, az renk, sayılar eş aralıklı yazılır.
+GhostBuilding tek bir soruyu yanıtlar: aynı yer, farklı uydu kaynaklarında neden farklı görünüyor?
+Arayüz bir **ışıklı masadır**. Hava fotoğrafı yorumcusu iki kareyi masaya yan yana koyar, büyüteçle
+aynı noktaya bakar, farkın üstünü işaretler. Ekranın merkezinde her zaman karolar durur; harita
+oraya götürür, sayılar ona eşlik eder.
+
+Neden açık zemin: karolar koyu ve doygun; nötr gri zemin rengi en doğru gösteren zemindir. Koyu
+panel, koyu ormanı ve koyu suyu zemine karıştırıyordu. Kategorideki araçlar (Copernicus Browser,
+Esri Wayback, Google Timelapse) görüntüyü panellerin altına koyar; burada görüntü üsttedir.
+
+**İmza.** Üst üste binmeyen iki kare: aynı karonun iki kaynağı arasındaki kayma. Logo, yüklenme
+göstergesi ve "görüntü farkı" işareti bu biçimden gelir.
 
 ## Colors
 
-- Renk yalnız anlam taşır. Kategori renkleri (`censored`, `discrepancy`, `ghost`,
-  `concealed`) yalnız kategori noktasında, etiketinde ve puan çubuğunda kullanılır. Birbirinden
-  ve koyu zeminden ayırt edilecek parlaklıktadır.
-- `secondary` yalnız etkileşim içindir: bağlantı, seçili altlık, odak halkası, kaydırıcı. `primary`
-  (koyu lacivert) yalnız logo degradesinin ve derin yüzeylerin tabanıdır.
-- `accent` (kırmızı) yalnız hata içindir. Bir bulguyu "tehlikeli" göstermek için kullanılmaz.
-- Puanın "iyi/kötü" rengi yoktur. Anomali puanı olasılık değildir, taban dağılımına göre sıra
-  dışılıktır. Yeşil/kırmızı ölçek bunu yanlış okutur.
+- Renk yalnız görüntüde ve anlamda vardır. Kabuk nötr gri, mürekkep ve ince çizgidir.
+- `mark` (macenta) **işarettir**: havacılık ve deniz haritalarında haritanın üstüne basılan ek
+  bilginin rengi. Bulgunun haritadaki seçimi, puanın 50 çizgisini aşan bölümü, karo üstündeki
+  nişan ve değişim işareti. Düğme, bağlantı ya da süs için kullanılmaz. Görüntü üstünde
+  `mark-light` kullanılır.
+- Etkileşim mürekkeptir: birincil düğme koyu dolgu, bağlantı altı çizili metin.
+- Kategori rengi her zaman kendi simgesiyle birlikte gelir; tek başına renk ayırt ettirmez.
+- `error` yalnız hatadır. Oyların, puanın ya da durumun "iyi/kötü" rengi yoktur: puan olasılık
+  değildir, sıradan yerlere göre sıra dışılıktır.
 
 ## Typography
 
-- Koordinat, puan, kayıt kimliği ve zoom `mono` ile, `tabular-nums` kullanılarak yazılır.
-  Bunlar karşılaştırılan değerlerdir.
-- Metin Türkçedir. Sayılar Türkçe biçimlenir (53,1). Başlıklarda `text-balance` kullanılır.
+- Archivo tek ailedir; başlıkta genişliği daralır (`wdth` 88), sayıda genişler (`wdth` 112).
+- Koordinat, tarih, kayıt no ve ölçüm IBM Plex Mono ile yazılır: karşılaştırılan değerler alt
+  alta hizalanır. Etiketler büyük harfe çevrilmez.
+- Başlık veriden kurulan bir cümledir: "Esri burayı MapTiler'dan daha bulanık gösteriyor."
+- Sayılar Türkçe biçimlidir (89,6). Puan her zaman "/ 100" ve 50 çizgisiyle birlikte gösterilir.
 
 ## Layout
 
-- Ana ekran tam ekran haritadır. Kabuk yalnız kenarlarda durur: üstte arama çubuğu, solda
-  katman ve bulgu paneli, altta durum sayıları, sağda bulgu paneli. Bulgu paneli üst çubuğun
-  altından başlar.
-- Mobilde sol panel bir alt çekmeceye, bulgu paneli tam genişlikli bir yüzeye dönüşür.
-- Bulgu sayfasında sol sütun kanıttır (karolar, üst üste karşılaştırma), sağ sütun
-  gerekçedir (neden işaretlendi, doğrulama, künye).
+- Harita ekranı bir çalışma alanıdır: üstte çubuk, solda bulgu dizini, ortada harita, bulgu
+  seçilince sağda masa. Paneller haritanın üstünde yüzmez; harita kalan alanı kaplar.
+- Bulgu sayfası: üstte cümle ve puan, altında tam genişlikte masa, sonra gerekçe ile topluluk,
+  en altta zaman şeridi ve künye.
+- Bulgular listesi kontak baskıdır: her satırda aynı yerin bütün karoları yan yana.
+- 1024 pikselin altında sol dizin çekmeceye, sağ masa tam ekrana dönüşür.
 
 ## Elevation & Depth
 
-- Cam (yarı saydam yüzey ve bulanıklaştırma) yalnız harita üstündeki yüzen yüzeylerde
-  kullanılır: üst çubuk, paneller, alt sayaç. Harita dışındaki sayfalarda yüzeyler
-  opaktır (`surface`, `card`) ve `border` ile ayrılır.
-- Bulanıklaştırma canlandırılmaz. Harita hareket ederken cam katmanları sabit kalır.
+Gölge ve cam yoktur. Katman, zemin tonu ve 1 piksellik çizgiyle ayrılır. Yalnız ekranı örten
+çekmece arkasını karartır.
+
+## Shapes
+
+Karolar karedir, köşeleri keskindir; arayüz de öyle. Köşe yuvarlama en fazla 2 pikseldir.
 
 ## Components
 
-- **Kanıt karosu:** kare ve siyah zeminlidir. `image-rendering: pixelated` kullanılır, çünkü
-  mozaik sansürü yumuşatılırsa kanıt kaybolur. Görseller yeniden sıkıştırılmaz. Altında
-  kaynak adı ve kaynağın rengi yazar; karo grubunun altında kaynak atıfları yer alır.
-- **Puan ölçeği:** 0–100 çubuğu, 50'de dikey bir çizgi ("sıradan konumların %99'u") ve
-  yanında sayının kendisi. Puan gösterilen her yerde bu çizgi de gösterilir.
-- **Kapalı sinyal:** çalışmayan bir sinyal gizlenmez. "kapalı" etiketi ve nedeniyle listelenir.
+- **Masa.** Dört bakış: yan yana, perde, fark, değiştir. Büyüteç bütün karolarda aynı noktaya
+  bakar. Karolar yeniden yumuşatılmaz (`image-rendering: pixelated`): bulanıklığın kendisi kanıttır.
+- **Puan cetveli.** 0–100; 0–50 arası taranmış alan "sıradan yerlerin %99'u"dur, 50'yi aşan bölüm
+  macentadır.
+- **Kapalı sinyal.** Ölçülmeyen ya da puana katılmayan sinyal gizlenmez, nedeni yazılır.
+- **Durumlar.** Boş, yükleniyor, hata ve "hazırlanıyor" ayrı ayrı tasarlanır; hata ne olduğunu ve
+  sıradaki adımı söyler.
+- **Hareket.** Yalnız durum değişiminde, 200 ms altında. `prefers-reduced-motion` hepsini kapatır.
 
 ## Do's and Don'ts
 
-- Yapın: Kaynak atıflarını (Esri, MapTiler, IGN, CARTO/OSM) her görüntünün yanında gösterin.
-  Kullanım koşulu bunu gerektirir.
-- Yapmayın: API'den gelmeyen bir sayıyı göstermeyin. Veri yoksa "—" yazın; demo sayısı,
-  "canlı" rozeti ya da uydurma trend kullanmayın.
+- Kaynak atıfları görüntünün yanında durur, gizlenmez.
+- API'den gelmeyen sayı yazılmaz. Bilinmeyen değer "—" olur.
+- Harita dışı sayfada harita süsü, sahte karo ya da temsili görüntü kullanılmaz.
+- Dokunma hedefi en az 44 pikseldir (yoğun masaüstü listesinde 32).

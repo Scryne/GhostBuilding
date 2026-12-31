@@ -83,12 +83,12 @@ Eşiği geçen sonuç konum başına tek kayıt olarak saklanır; yeniden tarama
 döndüren sürümleri (içerik özeti) eler; sürüm listesi 6 saat önbellekte tutulur. `TimeSeriesAnalyzer`
 yıl başına bir kare seçer ve ardışık kareleri karşılaştırır.
 
-**Puana katılmaz, ölçüldü (2026-10-31, `scripts/calibrate_history.py`, `docs/calibration-history-z16.json`).**
-60 sıradan konumun ham tarihsel skoru: medyan 95, p90 100, p99 100. Esri şehirleri sık yeniler; her yeni
-çekim "yapı belirdi/kayboldu" sayılır. 20 referans tesisin çoğu kontrol şehirlerinden düşük çıktı (Groom Lake
-3, Natanz 54, Kadıköy 100). Sıradan konumları tesislerden ayırmayan bir sinyal puana girerse her şehri
+**Puana katılmaz, ölçüldü (son ölçüm 2026-12-31, `scripts/calibrate_history.py`, `docs/calibration-history-z16.json`).**
+60 sıradan konumun ham tarihsel skoru: medyan 100, p90 100, p99 100 (31'i tavanda). Esri şehirleri sık yeniler; her yeni
+çekim "yapı belirdi/kayboldu" sayılır. 20 referans tesisin medyanı 46, 7 kontrol konumunun
+100: tesisler sıradan şehirlerden **daha az** değişiyor. Sıradan konumları tesislerden ayırmayan bir sinyal puana girerse her şehri
 işaretler. "Bulanıklık uygulandı" olayı 60 taban konumunda hiç görülmedi; tek başına eşik kurmaya yetecek
-örnek yok.
+örnek yok. İki ölçüm arasında (10-31 → 12-31) medyan 95'ten 100'e çıktı; karar değişmedi.
 
 **Kanıt olarak kullanılır.** Bir bulgu kaydedilince tarama görevi `build_anomaly_history` görevini kuyruğa
 atar; konumun yıllar içindeki farklı görüntüleri ve değişim tarihleri `meta_data["history"]`'ye yazılır ve

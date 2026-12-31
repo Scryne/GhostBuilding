@@ -115,8 +115,8 @@ bina dedektörü ağırlığı. Bundan sonra bulunan "v2 fikirleri"ne girer.
 
 - **Bina dedektörü** (hayalet bina / gizli yapı): hava görüntüsü için eğitilmiş ağırlık yok, kapalı.
   `requirements-detector.txt` + `BUILDING_DETECTOR_WEIGHTS` ile açılır.
-- **Tarihsel değişim puanı:** ölçüldü ve ayırt edici çıkmadı (sıradan konum medyanı 95/100, tesisler daha
-  düşük); puana katılmaz. Zaman serisi 2026-10-31'den beri bulguya **kanıt** olarak eklenir (bulgu sayfasında
+- **Tarihsel değişim puanı:** ölçüldü ve ayırt edici çıkmadı (sıradan konum medyanı 100/100, tesislerinki
+  46); puana katılmaz. Zaman serisi 2026-10-31'den beri bulguya **kanıt** olarak eklenir (bulgu sayfasında
   "Yıllar içinde" şeridi). Ayrıntı: `docs/algorithms.md` §5.
 - **Staging dağıtımı:** iş akışı yalnız elle tetiklenir; sunucu yok.
 - Testler SQLite ile koşar; PostGIS'e özgü sorgular yalnız uçtan uca çalıştırmada doğrulandı.

@@ -66,9 +66,9 @@ DEDUP_RADIUS_M: float = 50.0
 
 # Skora katkı veremeyen sinyaller (neden) — adayın meta verisinde görünür.
 INACTIVE_GEOSPATIAL = "geospatial_mismatch: bina dedektörü tanımlı değil (BUILDING_DETECTOR_WEIGHTS)"
-# Ölçüldü (docs/calibration-history-z16.json): sıradan konumların ham tarihsel skoru medyan 95, p90 100;
+# Ölçüldü (docs/calibration-history-z16.json): sıradan konumların ham tarihsel skoru medyan 100;
 # Esri şehirleri sık yeniler. Ayırt etmeyen sinyal puana katılmaz; zaman serisi bulguya kanıt olarak eklenir.
-INACTIVE_HISTORICAL = "historical_change: ayırt edici değil (sıradan konum medyanı 95/100), kanıt olarak gösterilir"
+INACTIVE_HISTORICAL = "historical_change: ayırt edici değil (sıradan konum medyanı 100/100), kanıt olarak gösterilir"
 
 
 # ---------------------------------------------------------------------------
