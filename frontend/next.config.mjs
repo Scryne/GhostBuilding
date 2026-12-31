@@ -15,17 +15,11 @@ if (existsSync(ROOT_ENV)) {
 }
 
 // API kökeni: CSP'deki connect-src/img-src ve kanıt görselleri (/media/...) buradan gelir.
-// Eskiden http://localhost:8000 sabit yazılıydı; üretimde API başka bir adreste olunca
-// harita verisi ve görseller tarayıcıda engellenirdi.
-const API_ORIGIN = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").origin;
-  } catch {
-    return "http://localhost:8000";
-  }
-})();
+// Göreli adres ("/api/v1", nginx arkasında) sitenin kendi kökenidir; 'self' yeter.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const API_ORIGIN = API_URL.startsWith("/") ? "" : new URL(API_URL).origin;
 
-// Harita altlığı (CARTO), uydu karoları (Esri, MapTiler, IGN), adres arama (Nominatim).
+// Harita altlığı (CARTO), uydu karoları (Esri, MapTiler, IGN). Adres araması API üzerinden gider.
 const MAP_HOSTS = [
   "https://*.basemaps.cartocdn.com",
   "https://basemaps.cartocdn.com",
@@ -37,11 +31,12 @@ const MAP_HOSTS = [
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  // React geliştirme kipinde hata yığını için eval kullanır; üretimde gerekmez.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   `img-src 'self' data: blob: ${API_ORIGIN} ${MAP_HOSTS.join(" ")}`,
-  `connect-src 'self' ${API_ORIGIN} ${MAP_HOSTS.join(" ")} https://nominatim.openstreetmap.org https://*.sentry.io`,
+  `connect-src 'self' ${API_ORIGIN} ${MAP_HOSTS.join(" ")} https://*.sentry.io`,
   // MapLibre çizimi blob: worker'da yapar; worker-src olmadan harita boş kalıyordu.
   "worker-src 'self' blob:",
   "child-src blob:",
@@ -58,7 +53,7 @@ const nextConfig = {
 
   // Kanıt görselleri API'den gelir; yeniden sıkıştırılmaz (piksel farkı görünür kalmalı).
   images: {
-    remotePatterns: [new URL(`${API_ORIGIN}/media/**`)],
+    remotePatterns: API_ORIGIN ? [new URL(`${API_ORIGIN}/media/**`)] : [],
   },
 
   // Disable x-powered-by header for security
@@ -87,7 +82,6 @@ const nextConfig = {
     ];
   },
 
-  // Experimental features
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },

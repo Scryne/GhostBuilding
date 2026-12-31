@@ -1,9 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// GhostBuilding — Typed API Client
-// Axios tabanlı, JWT interceptor'lu, tüm backend endpoint'leri typed.
+// Tipli API istemcisi. Oturum kuralları src/lib/session.ts'tedir; burada yalnız istek katmanı var.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from "axios";
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import {
+  SessionEndedError,
+  isExpired,
+  readTokens,
+  refreshAccess,
+} from "./session";
+import { PUBLIC_API_URL } from "./site";
 import type {
   PaginatedResponse,
   AnomalyListItem,
@@ -19,7 +25,6 @@ import type {
   RegisterResponse,
   LoginRequest,
   TokenResponse,
-  RefreshRequest,
   LogoutRequest,
   MessageResponse,
   UserProfile,
@@ -33,175 +38,64 @@ import type {
   ResendVerificationRequest,
   ForgotPasswordRequest,
   ResetPasswordRequest,
+  PlaceResult,
 } from "./types";
 
-// ── Base URL ──────────────────────────────────────────────────────────────
-
-const isServer = typeof window === "undefined";
-const _customUrl = process.env.NEXT_PUBLIC_API_URL;
-// Sunucu taraflı çalışırken, eğer path relative (/api...) ise container-to-container haberleşme için absolute url yapıyoruz.
-const API_BASE_URL = isServer && _customUrl?.startsWith("/")
-  ? `http://backend:8000${_customUrl}`
-  : _customUrl || "http://localhost:8000/api/v1";
-
-// ── Token Yönetimi ────────────────────────────────────────────────────────
-
-const TOKEN_KEY = "ghostbuilding_access_token";
-const REFRESH_KEY = "ghostbuilding_refresh_token";
-
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(REFRESH_KEY);
-}
-
-/**
- * Proxy (src/proxy.ts) localStorage'ı göremez; korumalı sayfalara geçiş için erişim token'ı
- * aynı ada sahip bir çereze de yazılır. Ömrü token'ın kendi `exp` alanına eşitlenir.
- */
-function writeTokenCookie(access: string | null): void {
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  if (!access) {
-    document.cookie = `${TOKEN_KEY}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
-    return;
-  }
-  let maxAge = 3600;
-  try {
-    const payload = JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    maxAge = Math.max(0, Math.floor(payload.exp - Date.now() / 1000));
-  } catch {
-    // Çözülemeyen token: varsayılan bir saat
-  }
-  document.cookie = `${TOKEN_KEY}=${access}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
-}
-
-export function setTokens(access: string, refresh?: string | null): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_KEY, access);
-  writeTokenCookie(access);
-  if (refresh) {
-    localStorage.setItem(REFRESH_KEY, refresh);
-  }
-}
-
-export function clearTokens(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-  writeTokenCookie(null);
-}
-
-/** API'nin servis ettiği göreli medya yollarını (/media/...) tam adrese çevirir. */
-export function resolveMediaUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (url.startsWith("/media/")) {
-    return new URL(url, API_BASE_URL).toString();
-  }
-  return url;
-}
-
-// ── Axios Instance ────────────────────────────────────────────────────────
-
-const api: AxiosInstance = axios.create({
-  baseURL: API_BASE_URL,
+const api = axios.create({
+  baseURL: PUBLIC_API_URL,
   timeout: 30_000,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
+  // FastAPI diziyi "providers=esri&providers=ign" biçiminde okur; axios varsayılanı "providers[]=" yazar.
+  paramsSerializer: { indexes: null },
 });
 
-// Request interceptor — JWT token ekle
-api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = getAccessToken();
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+type RetriableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
+
+/**
+ * Oturumu olmayanın kullandığı uçlar. Buradaki 401 "şifre yanlış" ya da "bağlantı geçersiz"
+ * demektir; token yenileme denenmez, yoksa asıl hata iletisi kaybolur.
+ */
+const SESSIONLESS = /^\/auth\/(login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/;
+
+const refresh = () =>
+  refreshAccess(
+    (token) =>
+      axios
+        .post<TokenResponse>(`${PUBLIC_API_URL}/auth/refresh`, { refresh_token: token }, { timeout: 15_000 })
+        .then((r) => r.data),
+    (error) => axios.isAxiosError(error) && [400, 401, 403, 422].includes(error.response?.status ?? 0)
+  );
+
+api.interceptors.request.use(async (config) => {
+  const tokens = readTokens();
+  if (!tokens) return config;
+  let access = tokens.access;
+  if (isExpired(access) && !SESSIONLESS.test(config.url ?? "")) {
+    try {
+      access = await refresh();
+    } catch {
+      // Yenilenemedi: herkese açık uçlar yine çalışsın, korumalı uç kendi 401'ini versin.
+      access = "";
     }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  }
+  if (access) config.headers.Authorization = `Bearer ${access}`;
+  return config;
+});
 
-// Response interceptor — 401'de otomatik refresh dene
-let isRefreshing = false;
-let failedQueue: {
-  resolve: (value: unknown) => void;
-  reject: (reason: unknown) => void;
-}[] = [];
-
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-}
-
-api.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError<ApiError>) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & {
-      _retry?: boolean;
-    };
-
-    // 401 ve henüz retry yapılmadıysa
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      const refreshToken = getRefreshToken();
-
-      // Refresh token yoksa direkt reject
-      if (!refreshToken) {
-        clearTokens();
-        return Promise.reject(error);
-      }
-
-      if (isRefreshing) {
-        // Zaten refresh yapılıyor — kuyruğa ekle
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((token) => {
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-          }
-          return api(originalRequest);
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const { data } = await axios.post<TokenResponse>(
-          `${API_BASE_URL}/auth/refresh`,
-          { refresh_token: refreshToken }
-        );
-
-        setTokens(data.access_token, data.refresh_token);
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${data.access_token}`;
-        }
-
-        processQueue(null, data.access_token);
-        return api(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        clearTokens();
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
+api.interceptors.response.use(undefined, async (error: AxiosError<ApiError>) => {
+  const request = error.config as RetriableRequest | undefined;
+  const sentToken = Boolean(request?.headers?.Authorization);
+  if (error.response?.status !== 401 || !request || request._retried || !sentToken || SESSIONLESS.test(request.url ?? "")) {
     return Promise.reject(error);
   }
-);
+  request._retried = true;
+  try {
+    request.headers.Authorization = `Bearer ${await refresh()}`;
+  } catch (refreshError) {
+    return Promise.reject(refreshError instanceof SessionEndedError ? refreshError : error);
+  }
+  return api(request);
+});
 
 // ── API Helper ────────────────────────────────────────────────────────────
 
@@ -240,13 +134,16 @@ function statusMessage(status: number): string {
   return "İstek tamamlanamadı. Bilgileri kontrol edip yeniden deneyin.";
 }
 
+/** FastAPI'nin kendi İngilizce iletileri; kullanıcıya durum koduna göre Türkçesi söylenir. */
+const FRAMEWORK_MESSAGES = new Set(["Not Found", "Method Not Allowed", "Not authenticated", "Internal Server Error"]);
+
 export function getApiError(error: unknown): string {
   if (axios.isAxiosError(error)) {
+    // 5xx gövdesi kullanıcıya yazılmış bir ileti taşıyorsa (ör. kuyruk kapalı) o gösterilir.
     const data = error.response?.data;
     if (data) {
-      if (typeof data === "string") return data;
-      if (typeof data.message === "string") return data.message;
-      if (typeof data.detail === "string") return data.detail;
+            if (typeof data.message === "string") return data.message;
+      if (typeof data.detail === "string") return FRAMEWORK_MESSAGES.has(data.detail) ? statusMessage(error.response!.status) : data.detail;
       if (typeof data.detail === "object" && data.detail?.message) {
         return data.detail.message;
       }
@@ -301,21 +198,17 @@ export const authApi = {
   login: (body: LoginRequest) =>
     api.post<TokenResponse>("/auth/login", body).then((r) => r.data),
 
-  /** POST /auth/refresh — Token yenile */
-  refresh: (body: RefreshRequest) =>
-    api.post<TokenResponse>("/auth/refresh", body).then((r) => r.data),
-
   /** POST /auth/logout — Oturumu kapat */
   logout: (body?: LogoutRequest) =>
     api.post<MessageResponse>("/auth/logout", body || {}).then((r) => r.data),
 
-  /** GET /auth/me — Profil bilgisi */
   /** GET /auth/me/verifications — Kullanıcının kendi oy geçmişi */
   getMyVerifications: (limit = 20) =>
     api
       .get<MyVerification[]>("/auth/me/verifications", { params: { limit } })
       .then((r) => r.data),
 
+  /** GET /auth/me — Profil bilgisi */
   getProfile: () =>
     api.get<UserProfile>("/auth/me").then((r) => r.data),
 
@@ -350,6 +243,8 @@ export interface AnomalyListParams {
   lat?: number;
   lng?: number;
   radius_km?: number;
+  /** batı,güney,doğu,kuzey (batı > doğu ise kutu 180. meridyeni aşar) */
+  bbox?: string;
   category?: string;
   min_confidence?: number;
   status?: string;
@@ -423,9 +318,10 @@ export const verificationApi = {
       .then((r) => r.data),
 };
 
-// ── SWR Fetcher ───────────────────────────────────────────────────────────
-
-export const swrFetcher = <T>(url: string): Promise<T> =>
-  api.get<T>(url).then((r) => r.data);
+export const placesApi = {
+  /** GET /maps/search — Yer adı araması (Nominatim; sunucuda önbelleklenir ve sıraya alınır) */
+  search: (q: string) =>
+    api.get<PlaceResult[]>("/maps/search", { params: { q, limit: 5 } }).then((r) => r.data),
+};
 
 export default api;

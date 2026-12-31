@@ -1,111 +1,33 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// GhostBuilding — Next.js Proxy (Next 16'da middleware'in yeni adı)
-// Korumalı route'lar için JWT token doğrulama ve yönlendirme. Token, istemcinin
-// setTokens() ile yazdığı çerezden okunur (lib/api.ts).
-// /profile, /verify gibi sayfalar giriş gerektirir.
-// ═══════════════════════════════════════════════════════════════════════════
+// Next.js Proxy: oturum isteyen sayfaları girişe, girişliyken giriş sayfasını geri yönlendirir.
+//
+// Karar "oturum var" çerezine bakar (src/lib/session.ts yazar). Çerez yetki vermez, token
+// taşımaz: veriyi API korur, burası yalnız boş sayfa göstermemek içindir. Eskiden erişim
+// token'ının bir saatlik ömrüne bakılıyordu; oturumu süren kullanıcı girişe düşüyordu.
+import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE } from "@/lib/session";
+import { safeRedirect } from "@/lib/site";
 
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+const PROTECTED = ["/profile", "/verify", "/settings", "/dashboard"];
+const GUEST_ONLY = ["/auth/login", "/auth/register"];
 
-// ── Korumalı Route Tanımları ──────────────────────────────────────────────
-
-/** Giriş gerektiren route prefix'leri */
-const PROTECTED_ROUTES = ["/profile", "/verify", "/settings", "/dashboard"];
-
-/** Auth sayfaları — giriş yapmışsa ana sayfaya yönlendir */
-const AUTH_ROUTES = ["/auth/login", "/auth/register"];
-
-/** Token çerez / localStorage key */
-const TOKEN_KEY = "ghostbuilding_access_token";
-
-// ── JWT Decode (Edge runtime uyumlu, minimal) ─────────────────────────────
-
-interface JwtPayload {
-  sub: string;
-  role: string;
-  type: string;
-  exp: number;
-  iat: number;
-}
-
-function decodeJwtPayload(token: string): JwtPayload | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-
-    // Base64url → Base64 → decode
-    const payload = parts[1]
-      .replace(/-/g, "+")
-      .replace(/_/g, "/");
-
-    const decoded = atob(payload);
-    return JSON.parse(decoded) as JwtPayload;
-  } catch {
-    return null;
-  }
-}
-
-function isTokenValid(token: string): boolean {
-  const payload = decodeJwtPayload(token);
-  if (!payload) return false;
-
-  // Süre kontrolü (30 saniye tolerans)
-  const now = Math.floor(Date.now() / 1000);
-  return payload.exp > now - 30;
-}
-
-// ── Proxy ─────────────────────────────────────────────────────────────
+const under = (path: string, roots: string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
+  const hasSession = request.cookies.has(SESSION_COOKIE);
 
-  // ── Token kontrolü ──────────────────────────────────────────
-  // Proxy localStorage'ı göremez; istemci token'ı ayrıca çereze yazar (lib/api.ts).
-  // Eskiden çerez hiç yazılmıyordu: giriş yapmış kullanıcı da profile giremiyordu.
-
-  const token =
-    request.cookies.get(TOKEN_KEY)?.value ||
-    request.headers.get("Authorization")?.replace("Bearer ", "") ||
-    null;
-
-  const hasValidToken = token ? isTokenValid(token) : false;
-
-  // ── Korumalı route'lar — giriş gerekli ──────────────────────
-  const isProtectedRoute = PROTECTED_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(route + "/")
-  );
-
-  if (isProtectedRoute && !hasValidToken) {
-    const loginUrl = new URL("/auth/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+  if (under(pathname, PROTECTED) && !hasSession) {
+    const login = new URL("/auth/login", request.url);
+    login.searchParams.set("redirect", pathname + search);
+    return NextResponse.redirect(login);
   }
-
-  // ── Auth sayfaları — zaten giriş yapmışsa yönlendir ─────────
-  const isAuthRoute = AUTH_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(route + "/")
-  );
-
-  if (isAuthRoute && hasValidToken) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (under(pathname, GUEST_ONLY) && hasSession) {
+    return NextResponse.redirect(new URL(safeRedirect(searchParams.get("redirect")), request.url));
   }
-
-  // Güvenlik başlıkları (CSP dahil) tek yerde: next.config.mjs → headers().
-  const response = NextResponse.next();
-
-  return response;
+  // Güvenlik başlıkları (CSP dahil) tek yerde: next.config.mjs.
+  return NextResponse.next();
 }
 
-// ── Matcher — Hangi route'larda çalışsın ──────────────────────────────────
-
 export const config = {
-  matcher: [
-    /*
-     * Tüm sayfalar için çalış, ancak şunları hariç tut:
-     * - api route'ları
-     * - static dosyalar (_next/static, _next/image, favicon.ico)
-     */
-    "/((?!api|_next/static|_next/image|favicon.ico).*)",
-  ],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|maplibre).*)"],
 };

@@ -5,7 +5,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      // Paylaşım görseli /api altındadır; engellenirse kart resimsiz kalır.
+      allow: ['/', '/api/og'],
       disallow: ['/api/', '/auth/'],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

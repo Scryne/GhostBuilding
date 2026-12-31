@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import ForgotPasswordForm from "./ForgotPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Şifremi Unuttum",
-  description: "GhostBuilding hesabınız için şifre sıfırlama bağlantısı isteyin.",
-  robots: { index: false },
+  title: "Şifremi unuttum",
+  description: "Hesabınız için şifre sıfırlama bağlantısı isteyin.",
 };
 
-export default function ForgotPasswordPage() {
+export default function Page() {
   return <ForgotPasswordForm />;
 }

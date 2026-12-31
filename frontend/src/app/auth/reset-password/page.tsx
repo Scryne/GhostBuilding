@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import ResetPasswordFormClient from "./ResetPasswordFormClient";
+import ResetPassword from "./ResetPassword";
 
 export const metadata: Metadata = {
-  title: "Yeni Şifre Belirle",
-  description: "GhostBuilding hesabınız için yeni şifre belirleyin.",
-  robots: { index: false },
-  // Bağlantıdaki tek kullanımlık token hiçbir yönlendiren başlığına düşmesin
+  title: "Yeni şifre",
+  description: "Hesabınız için yeni şifre belirleyin.",
+  // Bağlantıdaki tek kullanımlık token hiçbir yönlendiren başlığına düşmesin.
   referrer: "no-referrer",
 };
 
-export default function ResetPasswordPage() {
-  return <ResetPasswordFormClient />;
+export default function Page() {
+  return <ResetPassword />;
 }

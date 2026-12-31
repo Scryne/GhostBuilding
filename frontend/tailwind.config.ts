@@ -1,212 +1,38 @@
 import type { Config } from "tailwindcss";
 
+// Değerlerin kaynağı kökteki DESIGN.md; burada yalnız Tailwind adlarına bağlanır.
 const config: Config = {
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    // lib/utils.ts kategori/durum sınıflarını taşır; taranmazsa derlemede atılır.
-    "./src/lib/**/*.{ts,tsx}",
-  ],
-  darkMode: "class",
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
+    colors: {
+      transparent: "transparent",
+      current: "currentColor",
+      white: "#FFFFFF",
+      background: "#E9ECEE",
+      surface: "#F6F7F8",
+      raised: "#FFFFFF",
+      ink: { DEFAULT: "#12171A", soft: "#2C353B" },
+      muted: "#4F5A62",
+      rule: { DEFAULT: "#C6CDD2", strong: "#6E7A83" },
+      mark: { DEFAULT: "#B0105F", light: "#FF5CAB" },
+      error: { DEFAULT: "#9A2A12", soft: "#F7E6E1" },
+    },
+    borderRadius: { none: "0", DEFAULT: "2px" },
+    screens: { sm: "640px", md: "768px", lg: "1024px", xl: "1280px", "2xl": "1536px" },
     extend: {
-      colors: {
-        // ── Core Palette ──────────────────────────────────────────────
-        primary: {
-          DEFAULT: "#1A3A5C",
-          50: "#E8EEF4",
-          100: "#C5D4E4",
-          200: "#9BB5CE",
-          300: "#7196B8",
-          400: "#4D78A0",
-          500: "#1A3A5C",
-          600: "#163250",
-          700: "#122943",
-          800: "#0E2036",
-          900: "#0A172A",
-        },
-        secondary: {
-          DEFAULT: "#4A7CF7",
-          50: "#EBF0FE",
-          100: "#CBDAFD",
-          200: "#A3BDFC",
-          300: "#7BA0FA",
-          400: "#5E8FF8",
-          500: "#4A7CF7",
-          600: "#3A64D6",
-          700: "#2E50B4",
-          800: "#233E92",
-          900: "#1A2E70",
-        },
-        accent: {
-          DEFAULT: "#E63946",
-          50: "#FDE8EA",
-          100: "#FAC5C9",
-          200: "#F49DA4",
-          300: "#EE757E",
-          400: "#EA5762",
-          500: "#E63946",
-          600: "#D42D3B",
-          700: "#B12431",
-          800: "#8E1B27",
-          900: "#6B131D",
-        },
-        ghost: {
-          DEFAULT: "#F4A261",
-          50: "#FEF3E8",
-          100: "#FDE1C4",
-          200: "#FBCD9C",
-          300: "#F9B974",
-          400: "#F6AB68",
-          500: "#F4A261",
-          600: "#E89040",
-          700: "#D67B2A",
-          800: "#B06421",
-          900: "#8A4E19",
-        },
-        // Kategori renkleri (DESIGN.md): koyu zeminde AA kontrastlı, birbirinden ayırt edilir.
-        // "hidden" adı Tailwind'in display:none sınıfıyla karışıyordu.
-        concealed: {
-          DEFAULT: "#B79CFF",
-        },
-        censored: {
-          DEFAULT: "#F4C95D",
-        },
-        discrepancy: {
-          DEFAULT: "#6CB4EE",
-        },
-
-        // ── Surface / Background — Dashboard-inspired warm darks ─────
-        background: "#0F1117",
-        surface: {
-          DEFAULT: "#181A20",
-          50: "#22252E",
-          100: "#1E2128",
-          200: "#1A1D24",
-          300: "#161920",
-          400: "#181A20",
-        },
-        card: {
-          DEFAULT: "#1E2028",
-          hover: "#252730",
-          elevated: "#282A34",
-        },
-        border: {
-          DEFAULT: "#2A2D38",
-          light: "#363944",
-          subtle: "#1F2230",
-        },
-
-        // ── Semantic ──────────────────────────────────────────────────
-        foreground: "#F0F2F5",
-        muted: "#8B8FA3",
-        "muted-foreground": "#8B90A5",
-
-        // ── Status Colors ─────────────────────────────────────────────
-        success: {
-          DEFAULT: "#10B981",
-          light: "#34D399",
-          dark: "#059669",
-        },
-        warning: {
-          DEFAULT: "#F59E0B",
-          light: "#FBBF24",
-          dark: "#D97706",
-        },
-        danger: {
-          DEFAULT: "#EF4444",
-          light: "#F87171",
-          dark: "#DC2626",
-        },
-        info: {
-          DEFAULT: "#3B82F6",
-          light: "#60A5FA",
-          dark: "#2563EB",
-        },
-      },
-
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "Fira Code", "monospace"],
+        sans: ["var(--font-archivo)", "system-ui", "sans-serif"],
+        mono: ["var(--font-plex-mono)", "ui-monospace", "monospace"],
       },
-
-      borderRadius: {
-        "2xl": "1rem",
-        "3xl": "1.25rem",
-        "4xl": "1.5rem",
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.45" }],
+        sm: ["0.875rem", { lineHeight: "1.5" }],
+        base: ["0.9375rem", { lineHeight: "1.55" }],
+        lg: ["1.125rem", { lineHeight: "1.4" }],
+        title: ["1.375rem", { lineHeight: "1.2", letterSpacing: "-0.012em" }],
       },
-
-      backdropBlur: {
-        xs: "2px",
-      },
-
-      boxShadow: {
-        glow: "0 0 20px rgba(74, 124, 247, 0.25)",
-        "glow-accent": "0 0 20px rgba(230, 57, 70, 0.25)",
-        "glow-ghost": "0 0 20px rgba(244, 162, 97, 0.25)",
-        "glow-sm": "0 0 10px rgba(74, 124, 247, 0.15)",
-        "glow-success": "0 0 12px rgba(16, 185, 129, 0.2)",
-        panel:
-          "0 4px 24px -4px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.03)",
-        "card-hover":
-          "0 8px 32px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(74, 124, 247, 0.08)",
-        "card-float":
-          "0 12px 40px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04)",
-        inner: "inset 0 2px 4px rgba(0, 0, 0, 0.3)",
-      },
-
-      animation: {
-        "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "fade-in": "fadeIn 0.4s ease-out",
-        "slide-up": "slideUp 0.35s ease-out",
-        "slide-down": "slideDown 0.35s ease-out",
-        "slide-in-right": "slideInRight 0.35s ease-out",
-        "slide-in-left": "slideInLeft 0.3s ease-out",
-        shimmer: "shimmer 2s linear infinite",
-        "float": "float 6s ease-in-out infinite",
-        "glow-pulse": "glowPulse 2s ease-in-out infinite",
-        "scale-in": "scaleIn 0.2s ease-out",
-      },
-
-      keyframes: {
-        fadeIn: {
-          "0%": { opacity: "0" },
-          "100%": { opacity: "1" },
-        },
-        slideUp: {
-          "0%": { transform: "translateY(16px)", opacity: "0" },
-          "100%": { transform: "translateY(0)", opacity: "1" },
-        },
-        slideDown: {
-          "0%": { transform: "translateY(-16px)", opacity: "0" },
-          "100%": { transform: "translateY(0)", opacity: "1" },
-        },
-        slideInRight: {
-          "0%": { transform: "translateX(24px)", opacity: "0" },
-          "100%": { transform: "translateX(0)", opacity: "1" },
-        },
-        slideInLeft: {
-          "0%": { transform: "translateX(-24px)", opacity: "0" },
-          "100%": { transform: "translateX(0)", opacity: "1" },
-        },
-        shimmer: {
-          "0%": { backgroundPosition: "-200% 0" },
-          "100%": { backgroundPosition: "200% 0" },
-        },
-        float: {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-8px)" },
-        },
-        glowPulse: {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(74, 124, 247, 0)" },
-          "50%": { boxShadow: "0 0 16px 4px rgba(74, 124, 247, 0.15)" },
-        },
-        scaleIn: {
-          "0%": { transform: "scale(0.95)", opacity: "0" },
-          "100%": { transform: "scale(1)", opacity: "1" },
-        },
-      },
+      zIndex: { sticky: "20", dock: "30", popover: "40" },
+      transitionDuration: { DEFAULT: "140ms" },
     },
   },
   plugins: [],

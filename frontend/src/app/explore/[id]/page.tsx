@@ -1,67 +1,70 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { AnomalyDetail } from "@/lib/types";
-import { CATEGORY_LABELS, formatScore } from "@/lib/utils";
-import { SERVER_API_URL, SITE_URL } from "@/lib/site";
-import AnomalyPageView from "./AnomalyPageView";
+import { AnomalyStatus, type AnomalyDetail } from "@/lib/types";
+import { CATEGORIES, findingSentence } from "@/lib/domain";
+import { formatCoords, formatScore } from "@/lib/format";
+import { SERVER_API_URL, SITE_URL, safeJsonLd } from "@/lib/site";
+import { SiteHeader } from "@/components/shell/SiteHeader";
+import FindingView from "./FindingView";
 
-interface AnomalyProps {
+interface Props {
   params: Promise<{ id: string }>;
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Kayıt yoksa null; API yanıt vermiyorsa hata. "Bulunamadı" yalnız gerçekten yoksa denir. */
 async function getAnomaly(id: string): Promise<AnomalyDetail | null> {
-  try {
-    const res = await fetch(`${SERVER_API_URL}/anomalies/${id}`, { next: { revalidate: 60 } });
-    if (!res.ok) return null;
-    return (await res.json()) as AnomalyDetail;
-  } catch {
-    return null;
-  }
+  if (!UUID.test(id)) return null;
+  const res = await fetch(`${SERVER_API_URL}/anomalies/${id}`, {
+    next: { revalidate: 60 },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Bulgu okunamadı: API ${res.status}`);
+  return (await res.json()) as AnomalyDetail;
 }
 
-function titleOf(anomaly: AnomalyDetail): string {
-  const category = CATEGORY_LABELS[anomaly.category] ?? anomaly.category;
-  return anomaly.location_label ? `${category} · ${anomaly.location_label}` : category;
-}
+const titleOf = (a: AnomalyDetail) => `${CATEGORIES[a.category].label}: ${a.location_label ?? formatCoords(a.lat, a.lng)}`;
 
-export async function generateMetadata({ params }: AnomalyProps): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const anomaly = await getAnomaly(id);
-  if (!anomaly) return { title: "Anomali bulunamadı" };
+  let anomaly: AnomalyDetail | null;
+  try {
+    anomaly = await getAnomaly(id);
+  } catch {
+    return { title: "Bulgu", robots: { index: false } };
+  }
+  if (!anomaly) return { title: "Bulgu bulunamadı", robots: { index: false } };
 
   const title = titleOf(anomaly);
-  const description =
-    anomaly.description ??
-    `${anomaly.lat.toFixed(4)}, ${anomaly.lng.toFixed(4)} konumunda kaynaklar arası görüntü anomalisi. Anomali puanı ${formatScore(anomaly.confidence_score)}.`;
-  // Yalnız topluluk tarafından doğrulanmış kayıtlar dizine girer.
-  const shouldIndex = anomaly.status === "VERIFIED";
-
+  const description = `${findingSentence(anomaly)} ${formatCoords(anomaly.lat, anomaly.lng)}, anomali puanı ${formatScore(anomaly.confidence_score)}.`;
+  // Yalnız topluluğun doğruladığı kayıtlar dizine girer.
+  const indexed = anomaly.status === AnomalyStatus.VERIFIED;
+  const og = new URLSearchParams({
+    id: anomaly.id,
+    category: anomaly.category,
+    score: anomaly.confidence_score.toFixed(1),
+    lat: String(anomaly.lat),
+    lng: String(anomaly.lng),
+  });
+  const images = [{ url: `/api/og?${og}`, width: 1200, height: 630, alt: title }];
   return {
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      images: [
-        {
-          url: `/api/og?id=${anomaly.id}&category=${anomaly.category}&score=${anomaly.confidence_score.toFixed(1)}&lat=${anomaly.lat}&lng=${anomaly.lng}`,
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
-    },
-    robots: { index: shouldIndex, follow: shouldIndex },
+    openGraph: { type: "article", locale: "tr_TR", siteName: "GhostBuilding", title, description, images },
+    twitter: { card: "summary_large_image", title, description, images },
+    robots: { index: indexed, follow: indexed },
     alternates: { canonical: `/explore/${anomaly.id}` },
   };
 }
 
-export default async function AnomalyPage({ params }: AnomalyProps) {
+export default async function FindingPage({ params }: Props) {
   const { id } = await params;
   const anomaly = await getAnomaly(id);
   if (!anomaly) notFound();
 
-  const placeSchema = {
+  const place = {
     "@context": "https://schema.org",
     "@type": "Place",
     name: titleOf(anomaly),
@@ -70,14 +73,11 @@ export default async function AnomalyPage({ params }: AnomalyProps) {
     url: `${SITE_URL}/explore/${anomaly.id}`,
     identifier: anomaly.id,
   };
-
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(placeSchema) }}
-      />
-      <AnomalyPageView initial={anomaly} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(place) }} />
+      <SiteHeader />
+      <FindingView initial={anomaly} />
     </>
   );
 }

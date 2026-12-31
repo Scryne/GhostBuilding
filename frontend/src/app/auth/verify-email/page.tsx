@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import VerifyEmailViewClient from "./VerifyEmailViewClient";
+import VerifyEmail from "./VerifyEmail";
 
 export const metadata: Metadata = {
-  title: "E-posta Doğrulama",
-  description: "GhostBuilding hesabınızın e-posta adresini doğrulayın.",
-  robots: { index: false },
+  title: "E-posta doğrulama",
+  description: "Hesabınızın e-posta adresini doğrulayın.",
+  // Bağlantıdaki tek kullanımlık token hiçbir yönlendiren başlığına düşmesin.
   referrer: "no-referrer",
 };
 
-export default function VerifyEmailPage() {
-  return <VerifyEmailViewClient />;
+export default function Page() {
+  return <VerifyEmail />;
 }

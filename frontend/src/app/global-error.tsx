@@ -1,94 +1,28 @@
 "use client";
 
-/**
- * global-error.tsx — Next.js Global Error Boundary (Sentry Entegrasyonu)
- *
- * App Router'da yakalanamayan hatalar bu bileşen tarafından işlenir.
- * Sentry'ye otomatik raporlama yapılır.
- */
-
+// Kök yerleşim bile çizilemediğinde görünür: stil dosyası ve yazı tipi yüklenmemiş olabilir.
 import { useEffect } from "react";
+import { REPORTING, reportError } from "@/lib/report";
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    // Hatayı Sentry'ye raporla. SDK yalnız DSN varken ve yalnız hata anında yüklenir;
-    // statik import onu her sayfanın ana parçasına koyuyordu (instrumentation-client.ts).
-    if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-      void import("@sentry/nextjs").then((Sentry) => Sentry.captureException(error));
-    }
-  }, [error]);
-
+export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  useEffect(() => reportError(error), [error]);
   return (
     <html lang="tr">
-      <body
-        style={{
-          margin: 0,
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#0a0a0f",
-          color: "#e0e0e0",
-          fontFamily: "'Inter', sans-serif",
-        }}
-      >
-        <div
-          style={{
-            textAlign: "center",
-            padding: "2rem",
-            maxWidth: "480px",
-          }}
-        >
-          <div style={{ fontSize: "4rem", marginBottom: "1rem" }}>⚠️</div>
-          <h2
-            style={{
-              fontSize: "1.5rem",
-              fontWeight: 600,
-              marginBottom: "0.5rem",
-              color: "#fff",
-            }}
-          >
-            Beklenmeyen bir hata oluştu
-          </h2>
-          <p
-            style={{
-              color: "#888",
-              marginBottom: "1.5rem",
-              lineHeight: 1.6,
-            }}
-          >
-            Üzgünüz, bir şeyler ters gitti. Hata otomatik olarak
-            ekibimize bildirildi.
+      <body style={{ margin: 0, background: "#E9ECEE", color: "#12171A", font: "16px/1.5 system-ui, sans-serif" }}>
+        <title>Uygulama açılamadı · GhostBuilding</title>
+        <main style={{ maxWidth: "34rem", margin: "0 auto", padding: "20vh 1.25rem" }}>
+          <h1 style={{ fontSize: "2rem", lineHeight: 1.1, margin: 0 }}>Uygulama açılamadı</h1>
+          <p>
+            Beklenmeyen bir hata oldu.{" "}
+            {REPORTING ? "Hata kaydedildi; yeniden deneyebilirsiniz." : "Yeniden deneyin; sürerse sayfayı yenileyin."}
           </p>
           <button
-            onClick={() => reset()}
-            style={{
-              padding: "0.75rem 2rem",
-              background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-              color: "#fff",
-              border: "none",
-              borderRadius: "8px",
-              fontSize: "1rem",
-              fontWeight: 500,
-              cursor: "pointer",
-              transition: "opacity 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              ((e.target as HTMLElement).style.opacity = "0.85")
-            }
-            onMouseLeave={(e) =>
-              ((e.target as HTMLElement).style.opacity = "1")
-            }
+            onClick={retry}
+            style={{ minHeight: 44, padding: "0 1rem", border: 0, borderRadius: 2, background: "#12171A", color: "#fff", font: "inherit", cursor: "pointer" }}
           >
-            Tekrar Dene
+            Yeniden dene
           </button>
-        </div>
+        </main>
       </body>
     </html>
   );

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import RegisterForm from "./RegisterForm";
 
 export const metadata: Metadata = {
-  title: "Kayıt Ol",
-  description: "GhostBuilding platformuna ücretsiz kayıt olun.",
+  title: "Kayıt",
+  description: "Tarama başlatmak ve bulgulara oy vermek için hesap açın.",
 };
 
-export default function RegisterPage() {
+export default function Page() {
   return <RegisterForm />;
 }

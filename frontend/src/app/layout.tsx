@@ -1,58 +1,51 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/Toast";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, safeJsonLd } from "@/lib/site";
 import "./globals.css";
 
-// ── Fontlar ───────────────────────────────────────────────────────────────
-
-const inter = Inter({
+const archivo = Archivo({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-inter",
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
   display: "swap",
+  preload: false,
 });
 
-// ── Metadata ──────────────────────────────────────────────────────────────
-
+const TITLE = "GhostBuilding: uydu görüntüsü farkları";
 const DESCRIPTION =
-  "Aynı konumun farklı uydu kaynaklarındaki görüntülerini karşılaştırır; bulanıklaştırma ve " +
+  "Aynı konumun farklı uydu kaynaklarındaki görüntülerini karşılaştırır; bulanıklaştırmayı ve " +
   "sıra dışı farkları, sıradan konumlara göre kalibre edilmiş puanla işaretler.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: {
-    default: "GhostBuilding — uydu görüntüsü farkları",
-    template: "%s · GhostBuilding",
-  },
+  title: { default: TITLE, template: "%s · GhostBuilding" },
   description: DESCRIPTION,
   keywords: ["OSINT", "uydu görüntüsü", "harita sansürü", "görüntü karşılaştırma", "Esri", "IGN"],
   openGraph: {
     type: "website",
     locale: "tr_TR",
     siteName: "GhostBuilding",
-    title: "GhostBuilding — uydu görüntüsü farkları",
+    title: TITLE,
     description: DESCRIPTION,
     images: [{ url: "/api/og", width: 1200, height: 630, alt: "GhostBuilding" }],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "GhostBuilding — uydu görüntüsü farkları",
-    description: DESCRIPTION,
-  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   robots: { index: true, follow: true },
-  alternates: { canonical: "/" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F1117",
+  themeColor: "#E9ECEE",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 const websiteSchema = {
@@ -65,22 +58,11 @@ const websiteSchema = {
   description: DESCRIPTION,
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className="dark" suppressHydrationWarning>
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
-        />
-      </head>
-      <body
-        className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased bg-background text-foreground`}
-      >
+    <html lang="tr" className={`${archivo.variable} ${plexMono.variable}`}>
+      <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteSchema) }} />
         {children}
         <ToastProvider />
       </body>

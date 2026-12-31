@@ -1,186 +1,115 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// ResetPasswordForm — e-postadaki tek kullanımlık bağlantıyla yeni şifre
-// Token URL parçasından (#token=) okunur ve hemen silinir (bkz. lib/linkToken.ts).
-// Başarılı sıfırlama sunucuda tüm eski oturumları kapatır; yerel oturum da temizlenir.
-// ═══════════════════════════════════════════════════════════════════════════
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, LogIn, TimerOff, Unlink } from "lucide-react";
-import Button from "@/components/ui/Button";
-import { AuthCard, FieldError, Notice, inputClass, linkClass, primaryLinkClass } from "@/components/auth/AuthCard";
-import { authApi, clearTokens, getApiError, getApiErrorCode, getApiStatus } from "@/lib/api";
+import { authApi, getApiError, getApiErrorCode } from "@/lib/api";
+import { PASSWORD_HINT, PASSWORD_MISMATCH, newPasswordSchema } from "@/lib/account";
+import { clearTokens } from "@/lib/session";
 import { reloadOnNewLinkToken, takeLinkToken } from "@/lib/linkToken";
+import { AuthCard } from "@/components/oturum/AuthCard";
+import { PasswordMeter } from "@/components/oturum/PasswordMeter";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/Notice";
 
-// Sunucudaki kuralların aynısı (AuthService.validate_password)
 const schema = z
-  .object({
-    password: z
-      .string()
-      .min(8, "Şifre en az 8 karakter olmalı")
-      .max(128, "Şifre en fazla 128 karakter olabilir")
-      .regex(/[A-Z]/, "Şifre en az 1 büyük harf içermeli")
-      .regex(/\d/, "Şifre en az 1 rakam içermeli"),
-    confirmPassword: z.string().min(1, "Şifre tekrarı gerekli"),
-  })
-  .refine((d) => d.password === d.confirmPassword, {
-    message: "Şifreler eşleşmiyor",
-    path: ["confirmPassword"],
-  });
+  .object({ password: newPasswordSchema, confirm: z.string() })
+  .refine((d) => d.password === d.confirm, { message: PASSWORD_MISMATCH, path: ["confirm"] });
 
-type FormData = z.infer<typeof schema>;
-
-type State =
-  | { kind: "form"; error?: string }
-  | { kind: "done"; message: string }
-  | { kind: "expired" }
-  | { kind: "invalid" };
+type State = { kind: "form"; error?: string } | { kind: "done"; message: string } | { kind: "expired" } | { kind: "invalid" };
 
 export default function ResetPasswordForm() {
-  // Token yalnız tarayıcıda okunabilir (URL parçası sunucuya gelmez); okunur ve adresten silinir
   const [token] = useState(takeLinkToken);
-  const [state, setState] = useState<State>(() => (token ? { kind: "form" } : { kind: "invalid" }));
-  const [showPassword, setShowPassword] = useState(false);
-
+  const [state, setState] = useState<State>(token ? { kind: "form" } : { kind: "invalid" });
   useEffect(() => reloadOnNewLinkToken(), []);
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: { password: "", confirmPassword: "" },
-  });
+  } = useForm({ resolver: zodResolver(schema), defaultValues: { password: "", confirm: "" } });
+  const password = useWatch({ control, name: "password" });
 
-  const onSubmit = async ({ password }: FormData) => {
+  const onSubmit = handleSubmit(async ({ password }) => {
     setState({ kind: "form" });
     try {
-      const res = await authApi.resetPassword({ token, new_password: password });
-      clearTokens(); // Bu tarayıcıdaki eski oturum da artık geçersiz
-      setState({ kind: "done", message: res.message });
-    } catch (err) {
-      const code = getApiErrorCode(err);
+      const { message } = await authApi.resetPassword({ token, new_password: password });
+      clearTokens(); // Sunucu bütün oturumları kapattı; bu tarayıcıdaki de geçersiz.
+      setState({ kind: "done", message });
+    } catch (error) {
+      const code = getApiErrorCode(error);
       if (code === "token_expired") setState({ kind: "expired" });
       else if (code === "invalid_token") setState({ kind: "invalid" });
-      else if (getApiStatus(err) === 429)
-        setState({
-          kind: "form",
-          error: "Çok fazla deneme yapıldı. Lütfen bir süre bekleyip tekrar deneyin.",
-        });
-      else setState({ kind: "form", error: getApiError(err) });
+      else setState({ kind: "form", error: getApiError(error) });
     }
-  };
+  });
 
   if (state.kind === "done") {
     return (
-      <AuthCard icon={CheckCircle2} title="Şifreniz güncellendi">
+      <AuthCard title="Şifreniz değişti">
         <Notice tone="success">{state.message}</Notice>
-        <Link href="/auth/login" className={primaryLinkClass}>
-          <LogIn className="h-4 w-4" aria-hidden="true" />
+        <Link href="/auth/login" className={buttonClass("primary", "w-full")}>
           Giriş yap
         </Link>
       </AuthCard>
     );
   }
 
-  if (state.kind === "expired" || state.kind === "invalid") {
+  if (state.kind !== "form") {
     const expired = state.kind === "expired";
     return (
       <AuthCard
-        icon={expired ? TimerOff : Unlink}
-        title={expired ? "Bağlantının süresi dolmuş" : "Bağlantı geçersiz"}
+        title={expired ? "Bağlantının süresi doldu" : "Bağlantı geçersiz"}
         description={
           expired
-            ? "Güvenlik için sıfırlama bağlantıları kısa süre geçerlidir."
-            : "Bağlantı eksik, bozuk ya da daha önce kullanılmış. Her bağlantı yalnızca bir kez çalışır."
+            ? "Yenileme bağlantıları güvenlik için kısa süre geçerlidir."
+            : "Bağlantı eksik kopyalanmış ya da daha önce kullanılmış. Her bağlantı bir kez çalışır."
         }
-      >
-        <Link href="/auth/forgot-password" className={primaryLinkClass}>
-          <KeyRound className="h-4 w-4" aria-hidden="true" />
-          Yeni bağlantı iste
-        </Link>
-        <p className="mt-6 text-center text-sm">
-          <Link href="/auth/login" className={linkClass}>
+        footer={
+          <Link href="/auth/login" className="link">
             Giriş sayfasına dön
           </Link>
-        </p>
+        }
+      >
+        <Link href="/auth/forgot-password" className={buttonClass("primary", "w-full")}>
+          Yeni bağlantı iste
+        </Link>
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard
-      icon={KeyRound}
-      title="Yeni şifre belirleyin"
-      description="Şifreniz değiştiğinde açık olan tüm oturumlarınız kapanır."
-    >
+    <AuthCard title="Yeni şifre belirleyin" description="Şifre değişince açık olan bütün oturumlarınız kapanır.">
       {state.error && <Notice tone="error">{state.error}</Notice>}
-
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-        <div>
-          <label htmlFor="reset-password" className="mb-1.5 block text-sm font-medium text-foreground">
-            Yeni şifre
-          </label>
-          <div className="relative">
-            <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              id="reset-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby="reset-password-hint reset-password-error"
-              className={inputClass(!!errors.password, true)}
-              {...register("password")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
-              aria-pressed={showPassword}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40"
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-          <p id="reset-password-hint" className="mt-1.5 text-xs text-muted-foreground">
-            En az 8 karakter, 1 büyük harf ve 1 rakam.
-          </p>
-          <FieldError id="reset-password-error" message={errors.password?.message} />
-        </div>
-
-        <div>
-          <label htmlFor="reset-confirm" className="mb-1.5 block text-sm font-medium text-foreground">
-            Yeni şifre (tekrar)
-          </label>
-          <div className="relative">
-            <Lock
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              id="reset-confirm"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              aria-invalid={errors.confirmPassword ? true : undefined}
-              aria-describedby={errors.confirmPassword ? "reset-confirm-error" : undefined}
-              className={inputClass(!!errors.confirmPassword)}
-              {...register("confirmPassword")}
-            />
-          </div>
-          <FieldError id="reset-confirm-error" message={errors.confirmPassword?.message} />
-        </div>
-
-        <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full" id="reset-submit-btn">
-          Şifremi güncelle
+      <form onSubmit={onSubmit} noValidate className="space-y-5">
+        <Field
+          id="reset-password"
+          label="Yeni şifre"
+          type="password"
+          autoComplete="new-password"
+          hint={
+            <>
+              {PASSWORD_HINT}
+              <PasswordMeter password={password} />
+            </>
+          }
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <Field
+          id="reset-confirm"
+          label="Yeni şifre (tekrar)"
+          type="password"
+          autoComplete="new-password"
+          error={errors.confirm?.message}
+          {...register("confirm")}
+        />
+        <Button type="submit" busy={isSubmitting} busyLabel="Kaydediliyor" className="w-full">
+          Şifreyi değiştir
         </Button>
       </form>
     </AuthCard>

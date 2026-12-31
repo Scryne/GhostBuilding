@@ -1,116 +1,40 @@
 "use client";
 
-import { Toaster, toast as hotToast } from "react-hot-toast";
-import { cn } from "@/lib/utils";
-import {
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Info,
-  X,
-} from "lucide-react";
+import hotToast, { Toaster } from "react-hot-toast";
+import { X } from "lucide-react";
+import { Notice } from "./Notice";
 
-// ── Toast Provider ────────────────────────────────────────────────────────
+type Options = { description?: string };
 
-export function ToastProvider() {
-  return (
-    <Toaster
-      // Üst çubuğun ve sağdaki bulgu panelinin altında kalmasın: ortada, çubuğun hemen altında.
-      position="top-center"
-      containerStyle={{ top: 84 }}
-      gutter={8}
-      toastOptions={{
-        duration: 4000,
-        style: {
-          background: "#111827",
-          color: "#F9FAFB",
-          border: "1px solid #1F2937",
-          borderRadius: "14px",
-          padding: "12px 16px",
-          fontSize: "13px",
-          boxShadow:
-            "0 4px 24px -4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.03)",
-          maxWidth: "420px",
-        },
-      }}
-    />
-  );
-}
-
-// ── Custom Toasts ─────────────────────────────────────────────────────────
-
-interface ToastOptions {
-  description?: string;
-  duration?: number;
-}
-
-function createToast(
-  type: "success" | "error" | "warning" | "info",
-  title: string,
-  options?: ToastOptions
-) {
-  const icons = {
-    success: <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />,
-    error: <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />,
-    warning: <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0" />,
-    info: <Info className="w-5 h-5 text-blue-400 flex-shrink-0" />,
-  };
-
-  const borderColors = {
-    success: "border-emerald-500/20",
-    error: "border-red-500/20",
-    warning: "border-yellow-500/20",
-    info: "border-blue-500/20",
-  };
-
+function show(tone: "error" | "info" | "success", title: string, options: Options = {}) {
   return hotToast.custom(
     (t) => (
-      <div
-        className={cn(
-          "flex items-start gap-3 w-full max-w-[400px]",
-          "bg-surface border rounded-[14px] p-4",
-          "shadow-panel",
-          borderColors[type],
-          t.visible ? "animate-slide-in-right" : "opacity-0 translate-x-4"
-        )}
-        style={{
-          transition: "all 0.3s ease-out",
-        }}
-      >
-        {icons[type]}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-white leading-snug">
-            {title}
-          </p>
-          {options?.description && (
-            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-              {options.description}
-            </p>
-          )}
-        </div>
-        <button
-          onClick={() => hotToast.dismiss(t.id)}
-          className="p-1 rounded-md text-gray-500 hover:text-gray-300 hover:bg-white/5 transition-colors flex-shrink-0"
+      <div className={t.visible ? "w-[min(24rem,calc(100vw-1.5rem))]" : "invisible"}>
+        <Notice
+          tone={tone}
+          className="border border-l-2 border-ink"
+          action={
+            <button type="button" aria-label="Bildirimi kapat" onClick={() => hotToast.dismiss(t.id)} className="-my-2 -mr-2 p-3">
+              <X className="size-4" aria-hidden />
+            </button>
+          }
         >
-          <X className="w-3.5 h-3.5" />
-        </button>
+          <p className="font-semibold">{title}</p>
+          {options.description && <p>{options.description}</p>}
+        </Notice>
       </div>
     ),
-    {
-      duration: options?.duration || 4000,
-    }
+    // Hata okunacak kadar kalır; aynı ileti üst üste yığılmaz.
+    { id: `${tone}:${title}`, duration: tone === "error" ? 9_000 : 5_000 }
   );
 }
 
-// ── Exported API ──────────────────────────────────────────────────────────
-
 export const toast = {
-  success: (title: string, options?: ToastOptions) =>
-    createToast("success", title, options),
-  error: (title: string, options?: ToastOptions) =>
-    createToast("error", title, options),
-  warning: (title: string, options?: ToastOptions) =>
-    createToast("warning", title, options),
-  info: (title: string, options?: ToastOptions) =>
-    createToast("info", title, options),
+  success: (title: string, options?: Options) => show("success", title, options),
+  info: (title: string, options?: Options) => show("info", title, options),
+  error: (title: string, options?: Options) => show("error", title, options),
 };
+
+export function ToastProvider() {
+  return <Toaster position="bottom-center" gutter={8} containerStyle={{ bottom: 20 }} />;
+}

@@ -73,6 +73,8 @@ export interface AnomalyListItem {
   status: AnomalyStatus;
   detected_at: string | null;
   thumbnail_url: string | null;
+  /** Aynı konumun bütün kaynaklardaki karoları. */
+  tiles: { provider: string; image_url: string }[];
   location_label: string | null;
 }
 
@@ -197,6 +199,10 @@ export interface ScanRequest {
 export interface ScanResponse {
   task_id: string;
   estimated_seconds: number;
+  /** Karşılaştırmanın yapıldığı zoom; istekteki zoom ne olursa olsun sabittir. */
+  analysis_zoom: number;
+  /** Yarıçap bu kurulumda taramayı genişletiyor mu (bina dedektörü açıksa). */
+  radius_applied: boolean;
   status_url: string;
 }
 
@@ -314,10 +320,6 @@ export interface TokenResponse {
   expires_in: number;
 }
 
-export interface RefreshRequest {
-  refresh_token: string;
-}
-
 export interface LogoutRequest {
   refresh_token?: string;
 }
@@ -400,6 +402,15 @@ export interface VerificationSummary {
   final_confidence: number;
   anomaly_status: AnomalyStatus;
   verifications: VerificationItem[];
+}
+
+/** GET /maps/search öğesi */
+export interface PlaceResult {
+  display_name: string;
+  lat: number;
+  lng: number;
+  place_type: string | null;
+  importance: number | null;
 }
 
 // ── Map ───────────────────────────────────────────────────────────────────

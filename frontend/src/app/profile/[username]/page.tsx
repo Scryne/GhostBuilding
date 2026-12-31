@@ -1,21 +1,31 @@
 import type { Metadata } from "next";
+import { SiteHeader } from "@/components/shell/SiteHeader";
 import ProfileView from "./ProfileView";
 
-interface ProfilePageProps {
-  // Next 15+: dinamik parametreler Promise olarak gelir.
+interface Props {
   params: Promise<{ username: string }>;
 }
 
-export async function generateMetadata({ params }: ProfilePageProps): Promise<Metadata> {
-  const { username } = await params;
-  return {
-    title: `${username} profili`,
-    description: `${username} kullanıcısının GhostBuilding doğrulama geçmişi ve güven puanı.`,
-    robots: { index: false, follow: false },
-  };
+/** Bozuk yüzde kodlaması (ör. "%E0") sayfayı düşürmesin. */
+function decode(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
-export default async function ProfilePage({ params }: ProfilePageProps) {
-  const { username } = await params;
-  return <ProfileView username={decodeURIComponent(username)} />;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return { title: `${decode((await params).username)} profili`, robots: { index: false, follow: false } };
+}
+
+export default async function ProfilePage({ params }: Props) {
+  return (
+    <>
+      <SiteHeader />
+      <main id="icerik" className="mx-auto max-w-[64rem] px-4 pb-20 pt-8 sm:px-5 sm:pt-12">
+        <ProfileView username={decode((await params).username)} />
+      </main>
+    </>
+  );
 }

@@ -1,18 +1,13 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// Explore Page — Server Component (Metadata)
-// Next.js App Router: metadata server-side, içerik client-side.
-// ═══════════════════════════════════════════════════════════════════════════
-
 import type { Metadata } from "next";
-import ExploreContent from "./ExploreContent";
+import ExploreView from "./ExploreView";
 
 export const metadata: Metadata = {
-  title: "Keşfet",
+  title: "Bulgular",
   alternates: { canonical: "/explore" },
   description:
-    "GhostBuilding anomali veritabanını filtreleyin, arayın ve keşfedin. Hayalet yapılar, sansürlü alanlar ve görüntü farklılıkları.",
+    "Uydu kaynaklarının aynı yeri farklı ya da bulanık gösterdiği kayıtlar. Karoları yan yana görün; kategoriye, puana ve duruma göre süzün.",
 };
 
 export default function ExplorePage() {
-  return <ExploreContent />;
+  return <ExploreView />;
 }
