@@ -5,7 +5,8 @@ import { providerMeta } from "@/lib/domain";
 import { formatScore } from "@/lib/format";
 import { isUnusual } from "@/lib/score";
 import { mostlyTone } from "@/lib/ton";
-import { baselineFor, baselineMatches, lineSample, percent } from "@/lib/yerler";
+import { baselineFor, baselineMatches, lineSample, percent, type Baseline } from "@/lib/yerler";
+import { ofThem } from "@/lib/ek";
 import { cn } from "@/lib/cn";
 import { useToneShare } from "@/hooks/useToneShare";
 import { ScoreRuler } from "@/components/ui/ScoreRuler";
@@ -38,13 +39,13 @@ export function Reasons({ detail, dense }: { detail: AnomalyDetail; dense?: bool
               label="Görüntü farkı"
               score={b.pixel_diff_score}
               measured={b.raw_max_diff != null ? `${pair || "En farklı iki karo"}: piksellerin ${percent(b.raw_max_diff)} kadarı farklı.` : null}
-              sample={known && `${capital(lineSample(n, "diff")!)} ${percent(known.diff.p99)} çizgisinin altında kaldı.`}
+              sample={known ? `${capital(lineSample(n, "diff")!)} ${percent(known.diff.p99)} çizgisinin altında kaldı; ${nine(known, "diff")} ${percent(known.diff.p90)} ve altında.` : b.raw_max_diff_p90 != null && `Sıradan yerlerin onda dokuzu ${percent(b.raw_max_diff_p90)} altında.`}
             />
             <Signal
               label="Bulanıklık farkı"
               score={b.blur_censorship_score}
               measured={b.raw_censorship != null ? `Ölçüm ${formatScore(b.raw_censorship)}.` : null}
-              sample={known && `${capital(lineSample(n, "blur")!)} ${formatScore(known.blur.p99)} çizgisini aşmadı.`}
+              sample={known ? `${capital(lineSample(n, "blur")!)} ${formatScore(known.blur.p99)} çizgisini aşmadı; ${nine(known, "blur")} ${formatScore(known.blur.p90)} ve altında.` : b.raw_censorship_p90 != null && `Sıradan yerlerin onda dokuzu ${formatScore(b.raw_censorship_p90)} altında.`}
             />
             {(b.inactive_signals ?? []).map((reason) => {
               const text = inactiveSignal(reason);
@@ -68,6 +69,9 @@ export function Reasons({ detail, dense }: { detail: AnomalyDetail; dense?: bool
 /** Kayıttaki açıklama örneklemi "%99" diye anar; sinyaller aynı çizgiyi yer sayısıyla yazdığı için burada tekrarlanmaz. */
 export const withoutSample = (text: string) => text.replace(/; sıradan konumların %99'unda %?[\d,.]+ altında/g, "").replace(/ ↔ /g, " ile ");
 
+/** p90'ın altındaki sıradan yer sayısı, ekiyle: "18'i". */
+const nine = (base: Baseline, signal: "diff" | "blur") => ofThem(base.places.filter((p) => p[signal] <= base[signal].p90).length);
+
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 
 /** Fark esasen renk tonuysa bunu saklamaz; yalnız gerçekten hesaplanmışsa konuşur. */
@@ -88,7 +92,7 @@ function Tone({ detail }: { detail: AnomalyDetail }) {
   );
 }
 
-function Signal({ label, score, measured, sample }: { label: string; score: number; measured: string | null; sample: string | null }) {
+function Signal({ label, score, measured, sample }: { label: string; score: number; measured: string | null; sample: string | false | null }) {
   return (
     <div>
       <h3 className="type-heading flex items-end justify-between gap-3">

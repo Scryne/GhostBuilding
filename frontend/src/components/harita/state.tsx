@@ -21,7 +21,8 @@ import { useUrlSearch, writeUrlSearch } from "@/hooks/useUrlSearch";
 import { isBasemap, type BasemapId } from "./basemaps";
 
 // Referans taramasının bulguları Batı Avrupa'da; ilk açılış onları gösterir.
-export const INITIAL_VIEW: MapViewport = { latitude: 46.7, longitude: 0.9, zoom: 4.5 };
+export const INITIAL_VIEW: MapViewport = { latitude: 46.2, longitude: 0.2, zoom: 4.45 };
+export const PHONE_VIEW: MapViewport = { latitude: 45.4, longitude: 1.4, zoom: 3.95 };
 
 /** Adresteki görünüm; koordinat yoksa ya da bozuksa null. */
 export function parseView(search: string): MapViewport | null {

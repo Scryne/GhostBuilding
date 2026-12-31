@@ -78,7 +78,7 @@ export function SearchBox() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Yer adı ya da 48.3055, -4.5140"
-          className="min-h-[3.25rem] min-w-0 flex-1 bg-transparent pl-4 text-[0.9375rem] outline-none placeholder:text-muted"
+          className="min-h-[3.25rem] min-w-0 flex-1 bg-transparent pl-4 text-base outline-none lg:text-[0.9375rem] placeholder:text-muted"
         />
         <button
           type="submit"

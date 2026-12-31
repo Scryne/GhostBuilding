@@ -21,7 +21,7 @@ export function ZeminSayfa({ placeId, children }: { placeId?: string; children: 
         <main id="icerik" className="order-2 w-full max-w-[28rem] justify-self-center lg:order-1">
           {children}
         </main>
-        <div className="order-1 flex flex-col items-center gap-3 lg:order-2 lg:gap-8" aria-hidden={!place || undefined}>
+        <aside aria-label="Örnek yer" className="order-1 flex flex-col items-center gap-3 lg:order-2 lg:gap-8" aria-hidden={!place || undefined}>
           <div className="lg:hidden">
             <Istif tiles={place ? placeTiles(place) : []} score={place ? placeScore(place) : 0} size={96} />
           </div>
@@ -36,7 +36,7 @@ export function ZeminSayfa({ placeId, children }: { placeId?: string; children: 
               </span>
             </p>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );

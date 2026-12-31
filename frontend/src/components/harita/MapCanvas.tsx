@@ -21,7 +21,7 @@ import { stackBox } from "@/components/istif/geometri";
 import { LABELS_START, mapStyle } from "./altlik";
 import { basemap } from "./basemaps";
 import { clusterPins, type Cluster, type Pin } from "./kume";
-import { INITIAL_VIEW, parseView, useMapState, viewToSearch } from "./state";
+import { INITIAL_VIEW, PHONE_VIEW, parseView, useMapState, viewToSearch } from "./state";
 
 // Paketleyici MapLibre 6 worker'ını yayımlamadığı için public/maplibre/ altından yüklenir
 // (scripts/copy-maplibre-worker.mjs).
@@ -55,6 +55,10 @@ const square = (lat: number, lng: number) => ({
   geometry: { type: "Polygon" as const, coordinates: [tileRing(tileAt(lat, lng, ANALYSIS_ZOOM))] },
 });
 
+/** Adın çevresindeki hap; ölçmek yerine harf sayısından kestirilir, "+n" için de yer bırakılır. */
+const labelWidth = (i: { name: string; lat: number; lng: number; score: number }) =>
+  Math.min(160, 56 + shortName(i.name, i.lat, i.lng).length * 7 + (isUnusual(i.score) ? 22 : 0));
+
 /** Dünya pikseli: kümeleme haritanın o anki kaymasından bağımsızdır. */
 function worldPixel(lat: number, lng: number, zoom: number) {
   const n = 512 * 2 ** zoom;
@@ -72,7 +76,7 @@ export default function MapCanvas() {
   const [hover, setHover] = useState<Item | null>(null);
   const [members, setMembers] = useState<Cluster<Item> | null>(null);
 
-  const start = useMemo(() => (search === null ? null : (parseView(search) ?? { ...INITIAL_VIEW, zoom: wide ? INITIAL_VIEW.zoom : 4.2 })), [search, wide]);
+  const start = useMemo(() => (search === null ? null : (parseView(search) ?? (wide ? INITIAL_VIEW : PHONE_VIEW))), [search, wide]);
   const level = zoom ?? start?.zoom ?? INITIAL_VIEW.zoom;
   const place = placeById(placeId);
 
@@ -81,7 +85,7 @@ export default function MapCanvas() {
     const make = (i: Omit<Item, keyof Pin | "size"> & { score: number }): Item => {
       const size = (isUnusual(i.score) ? 66 : i.score > 0 ? 50 : 34) * unit;
       const box = stackBox(size, Math.max(1, i.tiles.length), i.score);
-      return { ...i, ...worldPixel(i.lat, i.lng, level), key: `${i.kind}-${i.id}`, size, width: Math.max(box.width, i.score > 0 ? 84 : 0), height: box.height + (i.score > 0 ? LABEL : 0) };
+      return { ...i, ...worldPixel(i.lat, i.lng, level), key: `${i.kind}-${i.id}`, size, width: Math.max(box.width, i.score > 0 ? labelWidth(i) : 0), height: box.height + (i.score > 0 ? LABEL : 0) };
     };
     const records = data?.data ?? [];
     const quiet = showQuiet ? quietPlacesExcept(records).filter((p) => placeScore(p) >= minScore) : [];

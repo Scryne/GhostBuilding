@@ -180,6 +180,7 @@
     @apply m-0 max-h-[70dvh] overflow-y-auto overscroll-contain rounded-xl bg-surface text-ink shadow-float;
     position: fixed;
     inset: auto;
+    pointer-events: auto; /* harita başlığı tıklamayı geçirir; pencere onu miras almasın */
   }
   .pop:popover-open {
     animation: belir 160ms theme("transitionTimingFunction.out");

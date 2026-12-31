@@ -65,7 +65,7 @@ function Account({ short }: { short: boolean }) {
     return (
       <Link href={`/profile/${encodeURIComponent(user.username)}`} aria-label={`Profil: ${user.username}`} className={link}>
         <UserRound className="size-5" aria-hidden />
-        <span className={cn("max-w-[8rem] truncate", text)}>{user.username}</span>
+        <span className={cn("max-w-[4.5rem] truncate sm:max-w-[8rem]", text)}>{user.username}</span>
       </Link>
     );
   }
