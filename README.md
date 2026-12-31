@@ -29,9 +29,9 @@ gizleniyor: Esri'de bulanık bir yama, MapTiler'da piksel mozaiği.
 | **Bulgu** | Eşiği geçen sonuç PostGIS'e yazılır; aynı konum yeniden tarandığında kayıt güncellenir (tarama sayısı artar), kopya üretilmez. |
 | **Doğrulama** | Kayıtlı kullanıcılar oy verir. 10+ etkin oy ve %75 onayla bulgu doğrulanır, 5+ oy ve %25 altı onayla reddedilir. İsabetli oy güven puanını artırır; güven puanı 55'i geçen kullanıcının oyu iki kat sayılır. |
 
-Kapalı sinyaller gizlenmez, gerekçesiyle listelenir. Esri Wayback sürümlerinden zaman serisi
-çıkaran analizci (`TimeSeriesAnalyzer`, aynı görüntüyü döndüren sürümleri eler) yazılı ve test
-edilmiş durumda, ama henüz tarama akışına bağlı değil. OSM binaları ile uydu görüntüsünü
+Kapalı sinyaller gizlenmez, gerekçesiyle listelenir. Her bulguya puana katılmayan iki kanıt daha eklenir: Esri Wayback
+arşivinden aynı karonun yıllar içindeki görüntüleri ve Microsoft'un bağımsız bina izleriyle kıyas. Zaman serisi puana
+katılmaz, çünkü ölçüldüğünde ayırt edici çıkmadı ([algorithms.md](docs/algorithms.md) §5). OSM binaları ile uydu görüntüsünü
 karşılaştıran "hayalet bina / gizli yapı" analizi, hava görüntüsünde bina tanıyan ağırlıklar
 (`BUILDING_DETECTOR_WEIGHTS`) verilmedikçe kapalıdır. Genel amaçlı bir COCO modeli yukarıdan bina
 tanımaz; açık olsaydı sonuç uydurma olurdu.
@@ -70,13 +70,13 @@ fark sıradan konumların içinde kalıyor. Demo verisi yalnız bu taramadan gel
 
 ```
             ┌──────────── Next.js 16 (MapLibre) ─────────────┐
-            │ harita · bulgu paneli · keşfet · doğrulama     │
+            │ harita · karo masası · keşfet · doğrulama      │
             └──────────────────────┬─────────────────────────┘
                                    │ REST /api/v1
 ┌──────────────────────────────────▼──────────────────────────────────┐
 │ FastAPI ── Redis (önbellek, hız sınırı) ── PostgreSQL + PostGIS     │
 │    │                                                                │
-│    └─► Celery: scan_coordinate / scan_grid                          │
+│    └─► Celery: tarama · zaman şeridi · bina izi · bakım             │
 │          karo indir (Esri, MapTiler, IGN) ─► piksel farkı ─┐        │
 │                                           ─► bulanıklık ───┼─► taban│
 │                                                            │  puanı │
@@ -96,7 +96,7 @@ Frontend: Next.js 16, React 19, MapLibre GL 6, Tailwind. Tasarım dili [DESIGN.m
 | Esri Wayback | Tarihsel sürümler | Esri atfı |
 | MapTiler Satellite | Analiz karosu + altlık | API anahtarı (`MAPTILER_API_KEY`), © MapTiler atfı |
 | IGN Géoplateforme ortofoto | Fransa'da üçüncü kaynak + altlık | Licence Ouverte Etalab 2.0, anahtarsız |
-| OpenStreetMap / CARTO | Koyu harita altlığı, (açıksa) bina verisi | ODbL, © OpenStreetMap contributors |
+| OpenStreetMap / CARTO | Açık ve koyu harita altlığı, yer arama, (açıksa) bina verisi | ODbL, © OpenStreetMap contributors |
 
 Tüm istekler projeyi tanıtan sabit bir User-Agent ile yapılır. Atıflar her karonun yanında
 gösterilir. Ayrıntı: [docs/data-sources.md](docs/data-sources.md).
@@ -117,8 +117,8 @@ kuruldu. Eylül 2026'daki denetim, çalışan her parçanın gerçekten neyi öl
 
 Düzeltme de yapay zekâ ile yapıldı, ama ölçüme bağlandı. Kaynaklar resmî uçlara taşındı,
 kalibrasyon betiği yazıldı, eşikler taban dağılımından türetildi. Demo verisi gerçek taramayla
-üretildi, her davranış değişikliği bir regresyon testiyle sabitlendi (230 test). Arayüz "neden
-işaretlendi" sorusunu kanıtla cevaplayacak biçimde yeniden kuruldu.
+üretildi, her davranış değişikliği bir regresyon testiyle sabitlendi. Aralık 2026 denetimi motoru, dağıtımı ve
+arayüzü yeniden ele aldı; bulgular ve kapanışları [docs/denetim-2026-12-30.md](docs/denetim-2026-12-30.md)'de.
 
 ## Kurulum
 
@@ -151,27 +151,25 @@ pytest -q && ruff check .
 cd frontend
 npm ci
 npm run dev                    # kök .env'deki NEXT_PUBLIC_* değerlerini okur
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 ## Durum
 
-- Backend 230 test, ruff temiz, bağımlılık denetimi 0 açık. Frontend lint, tip ve üretim derlemesi
-  temiz, üretim bağımlılıklarında 0 açık. CI her push'ta bunların hepsini koşar ve Docker imajlarını derler.
-- Lighthouse (mobil): erişilebilirlik ve SEO iki sayfada 100. Performans keşfette 84, haritada 78–84
-  (önce 54): kabuk statik HTML'de gelir, MapLibre tuvali ondan sonra yüklenir. Ayrıntı: [DURUM.md](DURUM.md).
-- Testler SQLite ile koşar; PostGIS'e özgü sorgular (mekânsal filtre, yakınlık) yalnız uçtan uca
-  çalıştırmada doğrulandı.
+- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 54 test. CI her push'ta
+  bunları, göçleri ve üretim yığınının açılışını koşar.
+- Bilinen açık: Pillow 13.0.0'da CVE-2026-137940. Düzeltme sürümü yayımlanana kadar bağımlılık denetimi bilerek kırmızı.
+- Lighthouse (mobil, yerel, 2026-12-31): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette 100, haritada 80.
 - Staging dağıtım iş akışı elle tetiklenir; henüz bir sunucu yok.
 
 ## Ekranlar
 
 | | |
 |---|---|
-| ![Bulgu sayfası: kaynak karoları, puan, gerekçe](docs/screenshots/bulgu-ile-longue.webp) | ![Üst üste karşılaştırma](docs/screenshots/karsilastir-avord.webp) |
-| Bulgu sayfası: karolar yan yana, puan tabana göre, gerekçe maddeleri puan katkılarıyla | İki kaynağı ayırıcıyla üst üste karşılaştırma |
+| ![Avord bulgusu: üç kaynağın karoları ve puan cetveli](docs/screenshots/bulgu-avord.webp) | ![Volkel: harita ve perde karşılaştırması](docs/screenshots/karsilastir-volkel.webp) |
+| Bulgu sayfası: üç kaynağın aynı karosu yan yana, puan sıradan yerlere göre | Harita ve kanıt birlikte; iki kaynak perdeyle karşılaştırılıyor |
 | ![Keşfet](docs/screenshots/kesfet.webp) | |
-| Keşfet: bulgular, çalışan üç filtre ve sıralama | |
+| Keşfet: süzgeçler adreste yaşar, liste paylaşılabilir | |
 
 ---
 

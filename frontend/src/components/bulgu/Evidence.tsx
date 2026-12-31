@@ -27,7 +27,7 @@ export function evidenceFrames(detail: AnomalyDetail): Frame[] {
         ? "En bulanık"
         : key === sharpest
           ? "En keskin"
-          : detail.category !== AnomalyCategory.CENSORED_AREA && pair?.includes(key)
+          : detail.images.length > 2 && detail.category !== AnomalyCategory.CENSORED_AREA && pair?.includes(key)
             ? "En farklı çift"
             : null;
     return { key, label: p.label, short: p.short, src: img.image_url, alt: `${p.label} karosu, ${place}`, flag };

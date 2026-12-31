@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Aralık 2026 denetimi
+Ayrıntı: `docs/denetim-2026-12-30.md`.
+- **Arayüz yeniden yapıldı:** karolar merkezde (yan yana, perde, fark, değiştir; 1×/2×/4×), harita ve süzgeç durumu adreste,
+  profilde ad ve şifre değiştirme.
+- **Motor:** taban kaynak sayısına göre ayrı uygulanıyor; taban ve referans taraması yeniden ölçüldü (işaretlenen tesis 3 → 2).
+- **Göç `a4`:** oy ve kullanıcı adı tekilliği (harf farkı dahil), mesafe sorgusu için coğrafya indeksi.
+- **Davranış:** üretimde varsayılan `SECRET_KEY` ile API açılmaz; `X-Forwarded-For` yalnız `TRUSTED_PROXY_COUNT` kadar vekilden
+  okunur; hazır olmayan `/health/readiness` 503, bilinmeyen tarama 404 döner.
+- **Dağıtım:** üretim yığını göç, bakım işçisi, ortak medya hacmi ve TLS ile; izlemede varsayılan parola yok.
+
 ### Added
 - SMTP e-posta gönderimi (`SMTP_*`, `FRONTEND_URL`); yapılandırılmamışsa uygulama çalışır ve "e-posta kapalı" der.
 - E-posta doğrulama sayfası (`/auth/verify-email`): doğrulandı, zaten doğrulanmış, süresi dolmuş, geçersiz, yeniden gönder.

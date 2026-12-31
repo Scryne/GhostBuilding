@@ -52,11 +52,14 @@ function Workspace() {
         id="icerik"
         className={cn(
           "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)]",
-          selectedId ? "lg:grid-cols-[17.5rem_minmax(0,1fr)_minmax(26rem,38rem)]" : "lg:grid-cols-[17.5rem_minmax(0,1fr)]"
+          // Dar masaüstünde dizin yerini haritaya bırakır; üç sütun 1280 pikselden sonra sığar.
+          selectedId
+            ? "lg:grid-cols-[minmax(0,1fr)_32rem] xl:grid-cols-[17.5rem_minmax(0,1fr)_minmax(26rem,38rem)]"
+            : "lg:grid-cols-[17.5rem_minmax(0,1fr)]"
         )}
       >
         <h1 className="sr-only">Uydu kaynakları arasındaki farkların haritası</h1>
-        <aside aria-label="Bulgular ve süzgeçler" className="hidden min-h-0 overflow-y-auto border-r border-ink bg-surface lg:block">
+        <aside aria-label="Bulgular ve süzgeçler" className={cn("hidden min-h-0 overflow-y-auto border-r border-ink bg-surface", selectedId ? "xl:block" : "lg:block")}>
           <IndexPanel idPrefix="dizin" />
         </aside>
         <section aria-label="Harita" className="relative flex min-h-0 min-w-0 flex-col" inert={covered}>

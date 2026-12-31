@@ -98,7 +98,6 @@ function Ready({ history, dense }: { history: AnomalyHistory; dense: boolean }) 
                 type="button"
                 disabled={frames.length < 2}
                 onClick={() => setPair(before ? [before.key, f.key] : [f.key, frames[1].key])}
-                aria-label={`${f.label}${changedOn.has(f.key) ? ", değişim görüldü" : ""}. Bir önceki görüntüyle karşılaştır.`}
                 className="block w-full text-left"
               >
                 <span
@@ -111,6 +110,10 @@ function Ready({ history, dense }: { history: AnomalyHistory; dense: boolean }) 
                   {changedOn.has(f.key) && <span className="absolute inset-x-0 bottom-0 h-1 bg-mark-light" />}
                 </span>
                 <span className="type-data mt-1 block truncate">{f.key.slice(0, 7).split("-").reverse().join(".")}</span>
+                <span className="sr-only">
+                  {f.label}
+                  {changedOn.has(f.key) && ", değişim görüldü"}. Bir önceki görüntüyle karşılaştır.
+                </span>
               </button>
             </li>
           );

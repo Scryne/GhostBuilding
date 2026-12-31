@@ -3,9 +3,24 @@
 > **Ne bu dosya:** sertifika değil **envanter**. Ölçülen gerçek durum; "kapalı" ya da "yok" yazan
 > satır kusur değil, kayıt. Kapanış standardı: `ScryneOS/🎯 100-Command-Center/Kapanis-Standardi.md`
 
-**Ölçüm tarihi:** 2026-09-27 (bağımlılık ve temizlik: 2026-10-26; tarihsel kanıt: 2026-10-31; ML izi kanıtı: 2026-11-01; harita ilk boyaması ve ana parça: 2026-11-03; e-posta ve şifre sıfırlama: 2026-11-03)
+**Ölçüm tarihi:** 2026-12-31. Aşağıdaki eski turlar kendi tarihlerinin kaydıdır; güncel olan ilk bölümdür.
 **Tek cümle:** Üç resmî uydu kaynağını kalibre edilmiş tabana göre karşılaştıran motor uçtan uca
-çalışıyor; referans taramasında 20 tesisin 3'ü işaretlendi, 7 kontrol konumunun hiçbiri.
+çalışıyor; referans taramasında 20 tesisin 2'si işaretlendi, 7 kontrol konumunun hiçbiri.
+
+## Baştan sona denetim (2026-12-31)
+
+Bulgu bulgu kapanış, kararlar ve eski → yeni işlev tablosu: `docs/denetim-2026-12-30.md`.
+
+- **Motor:** taban 40 + 20 konumda, tarihsel ölçüm 60 + 20 + 7 konumda yeniden alındı. Avord 89,6, Volkel 76,5. Île Longue
+  işaretlenmiyor: önceki sonuç, üç kaynaklı konuma iki kaynaklı taban uygulanmasından geliyordu.
+- **Ölçüm:** backend 346 test + gerçek PostGIS'te 10, ön yüz 54 test (ilk kez), ruff/eslint/tsc/derleme temiz, `npm audit` 0.
+- **Ön yüz baştan yapıldı** ("Işıklı masa", `DESIGN.md`). Oturumlu akışlar (kayıt, giriş, oy, tarama, profil) gerçek yığında
+  tarayıcıda gezildi. 5 rota × 4 genişlik: 0 taşma, 0 konsol hatası; axe 0 ihlal.
+- **Lighthouse (mobil, yerel):** harita 80/100/100/100, keşfet 100/100/100/100, bulgu 100/100/100/69 (incelenmemiş bulgu `noindex`).
+- **CI:** PostGIS testleri, ön yüz testleri ve üretim yığınının gerçek açılışı eklendi.
+- **Açık (dışa bağlı):** Pillow CVE-2026-137940. Düzeltme 13.1.0, duyurulan tarih 2027-01-02; çıkana kadar bağımlılık denetimi
+  kırmızı, susturulmadı. Çıkınca `backend/requirements.txt` yükseltilir.
+- **Denenmedi:** gerçek SMTP teslimi, canlı sunucu, Railway/Vercel yolu.
 
 ## Yayına hazır turu (2026-11-25)
 
@@ -119,7 +134,7 @@ bina dedektörü ağırlığı. Bundan sonra bulunan "v2 fikirleri"ne girer.
   46); puana katılmaz. Zaman serisi 2026-10-31'den beri bulguya **kanıt** olarak eklenir (bulgu sayfasında
   "Yıllar içinde" şeridi). Ayrıntı: `docs/algorithms.md` §5.
 - **Staging dağıtımı:** iş akışı yalnız elle tetiklenir; sunucu yok.
-- Testler SQLite ile koşar; PostGIS'e özgü sorgular yalnız uçtan uca çalıştırmada doğrulandı.
+- Ana testler SQLite ile koşar; PostGIS'e özgü sorgular ve yarışlar `tests_pg` ile CI'da gerçek PostGIS'te sınanır.
 
 ## Açık kararlar (Scryne)
 

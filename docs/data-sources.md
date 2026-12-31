@@ -7,11 +7,13 @@ kimliği, Referer ya da kota aşma yoktur. Atıflar arayüzde her karonun ve alt
 | Kaynak | Uç | Kullanım | Koşul |
 |---|---|---|---|
 | Esri World Imagery | `server.arcgisonline.com/.../World_Imagery/MapServer/tile` | Analiz karosu, altlık | Atıf: "Esri, Maxar, Earthstar Geographics, and the GIS User Community" |
-| Esri Wayback | `waybackconfig.json` + sürüm karoları | Tarihsel sürümler (taramaya henüz bağlı değil) | Esri atfı |
+| Esri Wayback | `waybackconfig.json` + sürüm karoları | Bulgu sayfasındaki zaman şeridi (kanıt, puana katılmaz) | Esri atfı |
 | MapTiler Satellite | `api.maptiler.com/tiles/satellite-v2` | Analiz karosu, altlık | `MAPTILER_API_KEY`; anahtarı alan adınıza kısıtlayın; atıf "© MapTiler" |
 | IGN Géoplateforme | `data.geopf.fr` WMTS ortofoto | Fransa'da üçüncü kaynak, altlık | Licence Ouverte Etalab 2.0, anahtarsız |
-| CARTO koyu altlık | `basemaps.cartocdn.com` | Harita altlığı | © OpenStreetMap contributors, © CARTO |
+| CARTO açık ve koyu altlık | `basemaps.cartocdn.com` | Harita altlığı | © OpenStreetMap contributors, © CARTO |
 | OpenStreetMap Overpass | `overpass-api.de` | Bina verisi (yalnız bina dedektörü açıksa) | ODbL |
+| OpenStreetMap Nominatim | `nominatim.openstreetmap.org` | Yer adı arama; önbellekli, sunucu başına saniyede en çok bir istek | ODbL, atıf sonuç listesinde |
+| Microsoft Global ML Building Footprints | açık veri dosyaları | Bulgu sayfasındaki bağımsız tanık (kanıt, puana katılmaz) | ODbL |
 
 ## Neden Google, Bing ve Yandex yok
 
