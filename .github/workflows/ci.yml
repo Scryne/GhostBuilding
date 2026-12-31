@@ -145,19 +145,22 @@ jobs:
           POSTGRES_DB: ghost
           SECRET_KEY: ci-only-secret-key-that-is-long-enough-0123456789
           MAPTILER_API_KEY: ci-placeholder
-          NEXT_PUBLIC_APP_URL: http://localhost
+          NEXT_PUBLIC_APP_URL: http://localhost:18080
+          # Koşucuda 443 bazen dolu; yığın kendi kapılarında açılır.
+          HTTP_PORT: 18080
+          HTTPS_PORT: 18443
         run: |
           compose="docker compose -f docker-compose.prod.yml --profile with-nginx"
           $compose up -d --build
           for i in $(seq 45); do
-            curl -fsS http://localhost/api/v1/health | tee /tmp/health | grep -q '"celery":"running"' && break
+            curl -fsS http://localhost:18080/api/v1/health | tee /tmp/health | grep -q '"celery":"running"' && break
             sleep 2
           done
           cat /tmp/health
           grep -q '"status":"healthy"' /tmp/health
-          curl -fsS -o /dev/null -w 'web %{http_code}\n' http://localhost/
-          curl -fsS -o /dev/null -w 'og %{http_code}\n' http://localhost/api/og
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/media/anomaly_images/yok.png)" = 404
+          curl -fsS -o /dev/null -w 'web %{http_code}\n' http://localhost:18080/
+          curl -fsS -o /dev/null -w 'og %{http_code}\n' http://localhost:18080/api/og
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/media/anomaly_images/yok.png)" = 404
           $compose ps -a
           test -z "$($compose ps --status restarting -q)"
       - name: Stack logs

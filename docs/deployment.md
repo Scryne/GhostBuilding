@@ -18,6 +18,7 @@ curl -s http://localhost/api/v1/health
 | `MAPTILER_API_KEY` | Zorunlu. Fransa dışında ikinci kaynak budur. |
 | `NEXT_PUBLIC_APP_URL` | Zorunlu; sitenin açık adresi. Ön yüze derlemede gömülür, değişince `--build` gerekir. |
 | `NEXT_PUBLIC_MAPLIBRE_TOKEN` | Tarayıcıdaki MapTiler altlığı. Anahtarı alan adınızla kısıtlayın. |
+| `HTTP_PORT`, `HTTPS_PORT` | nginx'in sunucudaki kapıları; varsayılan 80 ve 443. |
 | `SMTP_*` | İsteğe bağlı. Boşsa e-posta kapalıdır, uygulama çalışır. |
 | `TRUSTED_PROXY_COUNT` | API'nin önündeki, sizin yönettiğiniz vekil sayısı. Bu yığında 1; önüne CDN koyarsanız 2. Yanlış değer hız sınırını bozar. |
 | `METRICS_TOKEN` | Doluysa `/metrics` bu belirteci ister. |
