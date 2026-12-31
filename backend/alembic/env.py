@@ -1,7 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
@@ -25,10 +25,26 @@ if config_alembic.config_file_name is not None:
 target_metadata = Base.metadata
 
 def include_object(object, name, type_, reflected, compare_to):
-    # To avoid dropping postgis spatial_ref_sys table
-    if type_ == "table" and name == 'spatial_ref_sys':
-        return False
+    # Eklentilerin tabloları (spatial_ref_sys, postgis_tiger_geocoder…) modelde yoktur; "silinmiş" sayılmasın.
+    # Yalnız eklentiye ait olanlar atlanır: elle açılmış, modelde olmayan tablo yine fark olarak görünür.
+    if type_ == "table" and reflected and compare_to is None:
+        return name not in extension_tables
     return True
+
+
+extension_tables: set[str] = {"spatial_ref_sys"}
+
+
+def load_extension_tables(connection: Connection) -> None:
+    rows = connection.execute(
+        text(
+            "SELECT c.relname FROM pg_depend d JOIN pg_class c ON c.oid = d.objid "
+            "WHERE d.classid = 'pg_class'::regclass AND d.deptype = 'e' AND c.relkind IN ('r', 'p')"
+        )
+    )
+    extension_tables.update(rows.scalars())
+    # Açık kalan işlem Alembic'e "dış işlem" görünür ve göçler kaydedilmezdi.
+    connection.rollback()
 
 def run_migrations_offline() -> None:
     url = config_alembic.get_main_option("sqlalchemy.url")
@@ -44,6 +60,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 def do_run_migrations(connection: Connection) -> None:
+    load_extension_tables(connection)
     context.configure(
         connection=connection, 
         target_metadata=target_metadata,
