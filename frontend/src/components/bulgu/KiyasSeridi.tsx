@@ -92,6 +92,9 @@ export function KiyasSeridi({
   const height = (Math.max(1, ...places.map((p) => p.row)) + 1) * (dot + 2);
   const sheet = `/karo/taban-${tiles.length}.webp`;
   const stack = dense || width < 560 ? 54 : 92;
+  // İstif kenarda kesilmez; adı soluna, sığmazsa sağına yazılır.
+  const center = Math.min(width - stack * 0.72, Math.max(stack * 0.72, here));
+  const labelLeft = center - stack * 0.8 > (dense || width < 560 ? 70 : 320);
 
   return (
     <Section id={id} title="Sıradan yerlerle kıyas">
@@ -121,12 +124,12 @@ export function KiyasSeridi({
         {width > 0 && (
           <>
             <div className="relative" style={{ height: stack * 1.9 }}>
-              <div className="absolute bottom-0 -translate-x-1/2" style={{ left: Math.min(width - stack * 0.72, Math.max(stack * 0.72, here)) }}>
+              <div className="absolute bottom-0 -translate-x-1/2" style={{ left: center }}>
                 <Istif tiles={tiles} score={score} size={stack} />
               </div>
               <p
-                className="absolute bottom-2 whitespace-nowrap text-right"
-                style={{ right: Math.max(0, width - Math.max(here - stack * 0.8, 150)) }}
+                className={cn("absolute bottom-2 whitespace-nowrap", labelLeft && "text-right")}
+                style={labelLeft ? { right: width - center + stack * 0.8 } : { left: center + stack * 0.8 }}
               >
                 <span className="block font-display text-lg font-bold leading-tight">{dense || width < 560 ? "Bu yer" : name}</span>
                 <span className="nums text-sm">{show(signal, value)}</span>

@@ -13,7 +13,7 @@ const NAV = [
   { href: "/explore", label: "Bulgular" },
 ];
 const PILL = "pointer-events-auto rounded-lg bg-surface shadow-float";
-const ITEM = "press flex min-h-[3.25rem] items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[0.9375rem] font-semibold hover:bg-tint";
+const ITEM = "press flex min-h-[3.25rem] items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[0.9375rem] max-[359px]:px-2.5 font-semibold hover:bg-tint";
 
 /**
  * Zeminin üstünde yüzen üst sıra; bütün sayfalar kabartmayla ya da sahneyle başladığı için kendi

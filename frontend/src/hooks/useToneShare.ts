@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 import { resolveMediaUrl } from "@/lib/site";
-import { toneShare, type Pixels, type ToneShare } from "@/lib/ton";
+import type { Pixels, ToneShare } from "@/lib/ton";
 import { measuredTone } from "@/lib/yerler";
 import type { AnomalyDetail } from "@/lib/types";
 
@@ -27,7 +27,17 @@ function pixels(image: ImageBitmap, side: number): Pixels {
 async function measure(a: string, b: string, recorded: number): Promise<ToneShare | null> {
   const [x, y] = await Promise.all([bitmap(a), bitmap(b)]);
   const side = Math.min(x.width, y.width);
-  return toneShare(pixels(x, side), pixels(y, side), recorded);
+  // Hesap yavaş telefonda yarım saniye sürer; ayrı iş parçacığında koşar ki sahne takılmasın.
+  const worker = new Worker(new URL("../lib/ton.worker.ts", import.meta.url), { type: "module" });
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = (e: MessageEvent<ToneShare | null>) => resolve(e.data);
+      worker.onerror = () => reject(new Error("Ton hesabı koşmadı"));
+      worker.postMessage([pixels(x, side), pixels(y, side), recorded]);
+    });
+  } finally {
+    worker.terminate();
+  }
 }
 
 /**

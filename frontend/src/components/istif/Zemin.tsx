@@ -53,7 +53,11 @@ export function Zemin({
   let { z: zoom, c, tiles } = grid(wanted);
   while (zoom > WORLD_MAX && !tiles.every((t) => hasRelief(zoom, t.x, t.y))) ({ z: zoom, c, tiles } = grid(zoom - 1));
   const n = 2 ** zoom;
-  tiles = tiles.filter((t) => t.y >= 0 && t.y < n);
+  // Eğik zeminde bakana 900 pikselden yakın karo ekranın altında, hatta kameranın arkasında kalır.
+  const [sin, cos] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
+  const ahead = (t: { x: number; y: number }) =>
+    Math.min(...[0, 1].flatMap((i) => [0, 1].map((j) => ((t.x + i) * TILE - c.x) * sin + ((t.y + j) * TILE - c.y) * cos))) < 900;
+  tiles = tiles.filter((t) => t.y >= 0 && t.y < n && (!tilt || ahead(t)));
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-[#8fc0c5]", className)}>
       <div className="absolute left-1/2 top-1/2 size-0" style={{ transform: tilt || turn ? `perspective(1400px) rotateX(${tilt}deg) rotateZ(${turn}deg)` : undefined }}>

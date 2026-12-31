@@ -85,7 +85,7 @@ export default function MapCanvas() {
     const make = (i: Omit<Item, keyof Pin | "size"> & { score: number }): Item => {
       const size = (isUnusual(i.score) ? 66 : i.score > 0 ? 50 : 34) * unit;
       const box = stackBox(size, Math.max(1, i.tiles.length), i.score);
-      return { ...i, ...worldPixel(i.lat, i.lng, level), key: `${i.kind}-${i.id}`, size, width: Math.max(box.width, i.score > 0 ? labelWidth(i) : 0), height: box.height + (i.score > 0 ? LABEL : 0) };
+      return { ...i, ...worldPixel(i.lat, i.lng, level), key: `${i.kind}-${i.id}`, size, width: Math.max(44, box.width, i.score > 0 ? labelWidth(i) : 0), height: Math.max(44, box.height + (i.score > 0 ? LABEL : 0)) };
     };
     const records = data?.data ?? [];
     const quiet = showQuiet ? quietPlacesExcept(records).filter((p) => placeScore(p) >= minScore) : [];
@@ -330,7 +330,7 @@ function Pinned({
       onMouseLeave={() => onHover(null)}
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(rest.length ? null : lead)}
       onBlur={() => onHover(null)}
-      className={cn("press group flex min-w-11 flex-col items-center rounded-md pt-2", selected && "[&_.leaf]:shadow-[0_0_0_2.5px_#0B3440]")}
+      className={cn("press group flex min-h-11 min-w-11 flex-col items-center justify-end rounded-md pt-2", selected && "[&_.leaf]:shadow-[0_0_0_2.5px_#0B3440]")}
     >
       <Istif tiles={lead.tiles} score={lead.score} size={lead.size} />
       {labelled && (

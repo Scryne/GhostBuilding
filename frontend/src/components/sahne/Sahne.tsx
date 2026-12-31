@@ -113,6 +113,7 @@ function Stage({
   const [split, setSplit] = useState(50);
   const [second, setSecond] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const idle = useIdle();
   const [solo, setSolo] = useState<string | null>(null);
   const [turn, setTurn] = useState(HOME_TURN);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -378,7 +379,8 @@ function Stage({
       {place && (
         <>
           <Zemin lat={place.lat} lng={place.lng} tilt={TILT} turn={HOME_TURN} reach={layout === "page" ? { x: 1400, y: 1400 } : { x: 700, y: 700 }} />
-          {layout === "page" && <ZeminHarita onMap={onMap} />}
+          {/* Telefonda zemin hazır kabartmadır: canlı harita yavaş cihazda bir saniyeye yakın iş demek. */}
+          {layout === "page" && wide && idle && <ZeminHarita onMap={onMap} />}
         </>
       )}
       <div ref={dim} aria-hidden className="absolute inset-0 bg-deep" style={{ opacity: initialView === "istif" ? 0 : 1 }} />
@@ -701,4 +703,22 @@ function SourceSelect({ label, value, frames, onChange }: { label: string; value
       ))}
     </select>
   );
+}
+
+/** Sayfa yüklenip tarayıcı boşa çıkınca doğru olur: canlı harita zemini ilk boyamayla yarışmaz. */
+function useIdle(): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      timer = setTimeout(() => setIdle(true), 400);
+    };
+    if (document.readyState === "complete") wait();
+    else window.addEventListener("load", wait, { once: true });
+    return () => {
+      window.removeEventListener("load", wait);
+      clearTimeout(timer);
+    };
+  }, []);
+  return idle;
 }

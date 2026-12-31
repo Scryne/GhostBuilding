@@ -117,6 +117,7 @@ export function IndexPanel({ onPick }: { onPick: () => void }) {
                 name={a.location_label ?? formatCoords(a.lat, a.lng)}
                 tiles={a.tiles ?? []}
                 score={a.confidence_score}
+                id={a.id}
                 onOpen={() => go(a.lat, a.lng, () => select(a.id))}
               >
                 {CATEGORIES[a.category].label}. {STATUS_LABELS[a.status]}, {formatRelativeTime(a.detected_at)}
@@ -142,6 +143,7 @@ export function IndexPanel({ onPick }: { onPick: () => void }) {
                 name={p.name}
                 tiles={placeTiles(p)}
                 score={placeScore(p)}
+                id={p.id}
                 onOpen={() => go(p.lat, p.lng, () => selectPlace(p.id))}
               >
                 {placeScore(p) === 0 ? "Sıradan yerlerin aralığında" : p.blur >= p.diff ? "Bir kaynak daha bulanık" : "Kaynaklar farklı"}
@@ -160,12 +162,14 @@ export function IndexPanel({ onPick }: { onPick: () => void }) {
 }
 
 function PlaceRow({
+  id,
   name,
   tiles,
   score,
   onOpen,
   children,
 }: {
+  id: string;
   name: string;
   tiles: { provider: string; image_url: string }[];
   score: number;
@@ -174,7 +178,7 @@ function PlaceRow({
 }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} className="press flex min-h-24 w-full items-center gap-4 rounded-md px-3 py-3 text-left hover:bg-tint">
+      <button type="button" data-kayit={id} onClick={onOpen} className="press flex min-h-24 w-full items-center gap-4 rounded-md px-3 py-3 text-left hover:bg-tint">
         <span className="flex w-20 shrink-0 justify-center">
           <Istif tiles={tiles} score={score} size={54} />
         </span>

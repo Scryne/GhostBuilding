@@ -36,6 +36,7 @@ export function Panel() {
 
   // Seçim açılınca odak panele geçer, kapanınca açan düğmeye döner; Escape kapatır.
   useEffect(() => {
+    const root = panel.current;
     if (key === null) return;
     const opener = document.activeElement as HTMLElement | null;
     panel.current?.focus({ preventScroll: true });
@@ -47,6 +48,8 @@ export function Panel() {
     return () => {
       document.removeEventListener("keydown", onKey);
       if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+      // Listeden açıldıysa satır panelle birlikte yeniden çizilmiştir.
+      else root?.querySelector<HTMLElement>(`[data-kayit="${CSS.escape(key)}"]`)?.focus();
     };
   }, [key, select]);
 
