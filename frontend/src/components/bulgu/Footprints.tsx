@@ -53,12 +53,15 @@ export function Footprints({ anomalyId }: { anomalyId: string }) {
 
 function Ready({ data }: { data: AnomalyMlFootprints }) {
   const { baseline: b, rule } = data;
+  const tooFew = rule !== undefined && rule !== null && (data.osm ?? 0) < rule.osm_min;
   return (
     <div className="space-y-3">
       <p className={data.flag ? "font-semibold text-mark" : undefined}>
         {data.flag
           ? "Haritada kayıtlı binalar Microsoft'un izlerinde neredeyse hiç yok."
-          : "Microsoft'un izleri haritadaki binalarla uyumlu."}
+          : tooFew
+            ? "Bu karoda kıyas yapmaya yetecek kadar kayıtlı bina yok."
+            : "Haritadaki binaların Microsoft izlerinde karşılığı var."}
       </p>
       <dl className="grid max-w-md grid-cols-3 gap-4">
         <Figure label="OSM binası" value={formatCount(data.osm)} />

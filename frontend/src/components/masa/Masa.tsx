@@ -115,7 +115,8 @@ export function Masa({
           options={ZOOMS.map((z) => ({ value: z, label: `${z}×` }))}
           value={zoom}
           onChange={setZoom}
-          className="ml-auto"
+          className="flex w-full items-center justify-between border-t border-rule pt-1 sm:ml-auto sm:w-auto sm:border-0 sm:pt-0"
+          showLegend
         />
       </div>
 
@@ -134,7 +135,7 @@ export function Masa({
           tabIndex={0}
           aria-label="Karolar yan yana. Nişanı ok tuşlarıyla gezdirin."
           onKeyDown={steer}
-          className={cn("grid gap-x-1 gap-y-3", frames.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}
+          className={cn("grid gap-x-1 gap-y-3", frames.length >= 3 ? "grid-cols-3" : "grid-cols-2")}
         >
           {frames.map((frame, i) => (
             <figure key={frame.key} className="min-w-0">
@@ -341,6 +342,7 @@ function Choices<T extends string | number>({
   value,
   onChange,
   className,
+  showLegend,
 }: {
   legend: string;
   name: string;
@@ -348,10 +350,17 @@ function Choices<T extends string | number>({
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** Dar ekranda kendi satırına düşen grup adını görünür taşır. */
+  showLegend?: boolean;
 }) {
   return (
     <fieldset className={className}>
       <legend className="sr-only">{legend}</legend>
+      {showLegend && (
+        <span className="type-label text-muted sm:hidden" aria-hidden>
+          {legend}
+        </span>
+      )}
       <div className="flex">
         {options.map((o) => (
           <label

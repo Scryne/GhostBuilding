@@ -85,7 +85,7 @@ function Ready({ history, dense }: { history: AnomalyHistory; dense: boolean }) 
       <ol
         className={cn(
           "grid gap-1",
-          dense ? "grid-cols-4" : "grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]"
+          dense ? "grid-cols-4" : "grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]"
         )}
         aria-label="Tarih sırasıyla arşiv görüntüleri"
       >

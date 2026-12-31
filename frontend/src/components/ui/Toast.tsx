@@ -36,5 +36,6 @@ export const toast = {
 };
 
 export function ToastProvider() {
-  return <Toaster position="bottom-center" gutter={8} containerStyle={{ bottom: 20 }} />;
+  // Üst çubuğun altında: altta haritanın tarama düğmesini, sağda bulgunun kapat düğmesini örterdi.
+  return <Toaster position="top-center" gutter={8} containerStyle={{ top: 68 }} />;
 }

@@ -286,7 +286,7 @@ class UserProfileResponse(BaseModel):
     username: str = Field(..., description="Kullanıcı adı")
     role: str = Field(..., description="Kullanıcı rolü")
     trust_score: float = Field(..., description="Güvenilirlik skoru")
-    verified_count: int = Field(..., description="Doğruladığı anomali sayısı")
+    verified_count: int = Field(..., description="Oy verdiği anomali sayısı (oy değişikliği sayılmaz)")
     submitted_count: int = Field(..., description="Gönderdiği rapor sayısı")
     is_active: bool = Field(True, description="Hesap aktif mi")
     is_verified: bool = Field(False, description="Email doğrulanmış mı")

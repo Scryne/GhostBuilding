@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { UrlSync } from "@/components/shell/UrlSync";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SITE_URL, safeJsonLd } from "@/lib/site";
 import "./globals.css";
@@ -65,6 +67,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteSchema) }} />
         {children}
         <ToastProvider />
+        <Suspense fallback={null}>
+          <UrlSync />
+        </Suspense>
       </body>
     </html>
   );

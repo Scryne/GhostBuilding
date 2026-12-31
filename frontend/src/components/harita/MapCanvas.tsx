@@ -120,13 +120,18 @@ export default function MapCanvas() {
         setReady(true);
       }}
       onStyleData={(e) => {
-        const map = e.target as MapLibre & { _eksikResim?: boolean };
-        if (map._eksikResim) return;
-        map._eksikResim = true;
-        map.on("styleimagemissing", ({ id }) => {
+        // Çözücü haritaya bağlıdır, stile değil: altlık değişse de işaretler yeniden çizilir.
+        const map = e.target;
+        map.setMissingStyleImageResolver((id) => {
           const image = drawMissing(id);
           if (image && !map.hasImage(id)) map.addImage(id, image, { pixelRatio: MARKER_RATIO });
         });
+        // CARTO ülke adlarını tarayıcının diline göre büyütür: Türkçede "BELGİUM" çıkar.
+        for (const layer of map.getStyle()?.layers ?? []) {
+          if (layer.type === "symbol" && map.getLayoutProperty(layer.id, "text-transform")) {
+            map.setLayoutProperty(layer.id, "text-transform", undefined);
+          }
+        }
       }}
       onMoveEnd={onMoveEnd}
       onMouseMove={onHover}
@@ -142,20 +147,6 @@ export default function MapCanvas() {
     >
       {/* Kaynak atıfları kullanım koşulu gereği her altlıkta görünür. */}
       <AttributionControl compact position="top-right" />
-
-      {raster.tiles && (
-        <Source
-          key={basemapId}
-          id={`altlik-${basemapId}`}
-          type="raster"
-          tiles={raster.tiles}
-          tileSize={256}
-          maxzoom={raster.maxzoom}
-          attribution={raster.attribution}
-        >
-          <Layer id={`altlik-${basemapId}`} type="raster" beforeId="tarama-karosu" />
-        </Source>
-      )}
 
       {/* Taramanın bakacağı karo: kullanıcı neyi taradığını görür. */}
       <Source
@@ -210,6 +201,21 @@ export default function MapCanvas() {
           }}
         />
       </Source>
+
+      {/* En sonda durur: altına gireceği katman ondan önce eklenmiş olmalı. */}
+      {raster.tiles && (
+        <Source
+          key={basemapId}
+          id={`altlik-${basemapId}`}
+          type="raster"
+          tiles={raster.tiles}
+          tileSize={256}
+          maxzoom={raster.maxzoom}
+          attribution={raster.attribution}
+        >
+          <Layer id={`altlik-${basemapId}`} type="raster" beforeId="tarama-karosu" />
+        </Source>
+      )}
 
       {hover && (
         <Popup longitude={hover.lng} latitude={hover.lat} closeButton={false} closeOnClick={false} offset={18} maxWidth="260px">

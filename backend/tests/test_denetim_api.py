@@ -329,3 +329,10 @@ def test_history_suresi_gecince_yeniden_denenir() -> None:
     assert _history_due(None, now)
     assert not _history_due({"status": "pending", "queued_at": now.isoformat()}, now)
     assert _history_due({"status": "pending", "queued_at": (now - timedelta(hours=2)).isoformat()}, now)
+
+
+def test_sinir_iletisi_bekleme_suresini_soyler():
+    """Kayıt sınırı saatliktir; "lütfen bekleyin" kullanıcıyı dakikada bir denemeye iter."""
+    from app.middleware.rate_limiter import _wait_text
+
+    assert [_wait_text(s) for s in (0, 59, 60, 61, 1597)] == ["1 saniye", "59 saniye", "1 dakika", "2 dakika", "27 dakika"]

@@ -33,7 +33,7 @@ export function ZoomControls() {
   };
 
   return (
-    <div className="absolute bottom-14 right-3 flex flex-col divide-y divide-rule border border-ink bg-raised lg:bottom-3">
+    <div className="absolute bottom-[4.25rem] right-3 flex flex-col divide-y divide-rule border border-ink bg-raised lg:bottom-3">
       <IconButton label="Yakınlaştır" disabled={!ready} onClick={() => mapRef.current?.zoomIn()} className="rounded-none">
         <Plus className="size-5" aria-hidden />
       </IconButton>
@@ -155,7 +155,7 @@ export function StatusBar() {
   };
 
   return (
-    <div className="type-data flex min-h-11 items-center gap-4 border-t border-ink bg-surface pl-3 lg:min-h-9">
+    <div className="type-data flex min-h-11 items-center gap-3 whitespace-nowrap border-t border-ink bg-surface pl-3 lg:min-h-9">
       <span className="min-w-0 truncate">
         <span className="font-sans text-muted">{cursor ? "İmleç" : "Nişan"}</span>{" "}
         {point ? formatCoords(point.lat, point.lng, 5) : "—"}
@@ -170,7 +170,7 @@ export function StatusBar() {
         className="ml-auto flex min-h-11 items-center gap-1.5 px-3 font-sans hover:bg-rule/50 disabled:opacity-55 lg:min-h-9"
       >
         {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-        <span aria-live="polite">{copied ? "Kopyalandı" : "Nişanı kopyala"}</span>
+        <span aria-live="polite">{copied ? "Kopyalandı" : <><span className="hidden sm:inline">Nişanı kopyala</span><span className="sm:hidden">Kopyala</span></>}</span>
       </button>
     </div>
   );

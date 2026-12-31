@@ -107,12 +107,12 @@ function OwnProfile({ user }: { user: UserProfile }) {
           <Figure
             label="Güven puanı"
             value={formatScore(user.trust_score)}
-            hint="50'den başlar; sonuçla örtüşen her oy 0,5 ekler. 55'i geçince oyunuz iki kat sayılır."
+            hint="50'den başlar. Sonuçla örtüşen oy 0,5 ekler, ters düşen 0,1 düşürür. 55'i geçince oyunuz iki kat sayılır."
           />
           <Figure
-            label="Sonuçla örtüşen oy"
+            label="Oy verdiğiniz bulgu"
             value={formatCount(user.verified_count)}
-            hint="Bulgu doğrulanınca ya da reddedilince, aynı yöndeki oylar sayılır."
+            hint="Oyunuzu değiştirmek sayıyı artırmaz."
           />
           <Figure label="Başlattığınız tarama" value={formatCount(user.submitted_count)} />
         </dl>

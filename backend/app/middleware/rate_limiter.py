@@ -281,6 +281,13 @@ async def check_rate_limit(
 # ═══════════════════════════════════════════════════════════════════════════
 
 
+def _wait_text(seconds: int) -> str:
+    """Kullanıcıya söylenecek bekleme süresi; erken denemesin diye yukarı yuvarlanır."""
+    if seconds < 60:
+        return f"{max(1, seconds)} saniye"
+    return f"{-(-seconds // 60)} dakika"
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
     Redis tabanlı sliding window rate limiting middleware.
@@ -327,7 +334,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 status_code=429,
                 content={
                     "error": "rate_limit_exceeded",
-                    "message": "Çok fazla istek gönderdiniz. Lütfen bekleyin.",
+                    "message": f"Çok fazla istek gönderdiniz. {_wait_text(retry_after)} sonra yeniden deneyin.",
                     "retry_after_seconds": retry_after,
                 },
                 headers={

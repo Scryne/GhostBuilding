@@ -51,7 +51,7 @@ function Workspace() {
       <main
         id="icerik"
         className={cn(
-          "grid min-h-0 flex-1",
+          "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)]",
           selectedId ? "lg:grid-cols-[17.5rem_minmax(0,1fr)_minmax(26rem,38rem)]" : "lg:grid-cols-[17.5rem_minmax(0,1fr)]"
         )}
       >

@@ -119,8 +119,9 @@ export function IndexPanel({ idPrefix, onPick }: { idPrefix: string; onPick?: ()
         <ScoreFilter id={`${idPrefix}-puan`} value={minScore} onChange={setMinScore} />
       </div>
 
-      <fieldset className="p-4">
-        <legend className="type-label float-left mb-1 w-full">Altlık</legend>
+      <div className="p-4">
+        <fieldset>
+          <legend className="type-label mb-1">Altlık</legend>
         {BASEMAPS.map(([id, b]) => (
           <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm hover:bg-rule/40 lg:min-h-9">
             <input
@@ -134,7 +135,8 @@ export function IndexPanel({ idPrefix, onPick }: { idPrefix: string; onPick?: ()
             {b.hint && <span className="text-xs text-muted">{b.hint}</span>}
           </label>
         ))}
-      </fieldset>
+        </fieldset>
+      </div>
     </div>
   );
 }
