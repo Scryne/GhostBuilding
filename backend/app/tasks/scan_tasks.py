@@ -150,10 +150,19 @@ class NotEnoughSources(RuntimeError):
     """Karşılaştırma için en az iki uydu kaynağından karo gerekir."""
 
 
+class NoImagery(NotEnoughSources):
+    """Kaynaklar yanıt verdi, ama bu noktada görüntüleri yok (okyanus, kutup): yeniden denemek sonucu değiştirmez."""
+
+
 def _failure_message(exc: Exception) -> str:
     """Kullanıcıya gösterilecek hata; ayrıntı yalnız log'dadır."""
+    if isinstance(exc, NoImagery):
+        return (
+            "Bu noktada karşılaştıracak iki uydu görüntüsü yok. Açık deniz ve kutup bölgelerinde kaynaklar "
+            "yakın çekim vermez; karada bir nokta seçin."
+        )
     if isinstance(exc, NotEnoughSources):
-        return "Bu konumda karşılaştırma için en az iki uydu kaynağından görüntü gerekiyor, ama gelmedi."
+        return "Uydu kaynaklarına ulaşılamadı; karşılaştırma en az iki kaynak ister. Biraz sonra yeniden deneyin."
     return "Tarama tamamlanamadı. Lütfen biraz sonra yeniden deneyin."
 
 
@@ -257,7 +266,7 @@ def scan_coordinate(
             anomalies=[c.to_dict() for c in candidates],
         )
         if result["tile_count"] < 2:
-            raise NotEnoughSources(
+            raise (NotEnoughSources if run.get("unreachable") else NoImagery)(
                 f"Karşılaştırma için en az iki uydu kaynağı gerekli "
                 f"(gelen: {result['providers'] or 'yok'})"
             )
@@ -307,7 +316,7 @@ def scan_coordinate(
 
     except Exception as exc:
         attempt, limit = self.request.retries, self.max_retries
-        if attempt < limit:
+        if attempt < limit and not isinstance(exc, NoImagery):
             logger.warning("[%s] Tarama hatası (deneme %d/%d): %s", task_id, attempt + 1, limit + 1, exc)
             # İş hâlâ sürüyor: durum RUNNING kalır. Eskiden ilk hatada "başarısız" yazılıyor, sonra
             # görev yeniden denenip başarıyla bitebiliyordu.

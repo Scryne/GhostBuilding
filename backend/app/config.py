@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
     DEBUG: bool = False
     ENVIRONMENT: str = "dev"
+    # DEBUG | INFO | WARNING | ERROR (API ve işçi)
+    LOG_LEVEL: str = "INFO"
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALLOWED_ORIGINS: List[str] = ["*"]
     # Uygulamanın önündeki, X-Forwarded-For'a ekleme yapan bizim vekil sayımız (nginx = 1).

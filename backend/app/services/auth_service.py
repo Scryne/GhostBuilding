@@ -29,12 +29,12 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, Optional
 
+import bcrypt
+import jwt
 import redis.asyncio as aioredis
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-import jwt
 from jwt import PyJWTError as JWTError  # python-jose bakımsız ve düzeltilmemiş açık taşıyor
-from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,8 +69,6 @@ PASSWORD_RESET_AUDIENCE = "ghostbuilding:password-reset"
 # ---------------------------------------------------------------------------
 # Şifre Hashing (bcrypt)
 # ---------------------------------------------------------------------------
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # bcrypt 72 bayttan sonrasını yok sayar; daha uzun şifre kabul edilirse sonu sessizce işe yaramaz.
 BCRYPT_MAX_BYTES = 72
@@ -131,7 +129,7 @@ class AuthService:
         Returns:
             Bcrypt hash string'i.
         """
-        return pwd_context.hash(password)
+        return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("ascii")
 
     @staticmethod
     def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -145,7 +143,12 @@ class AuthService:
         Returns:
             Eşleşme durumu.
         """
-        return pwd_context.verify(plain_password, hashed_password)
+        try:
+            # Eski sürümle üretilen hash'ler de aynı $2b$ biçimindedir. Sınır, eski kayıtların
+            # 72 bayttan uzun şifrelerle girişini sürdürür (bcrypt zaten yalnız ilk 72 baytı kullanır).
+            return bcrypt.checkpw(plain_password.encode("utf-8")[:72], hashed_password.encode("utf-8"))
+        except ValueError:  # bozuk hash: giriş reddedilir, 500 değil
+            return False
 
     # bcrypt bilerek yavaştır (~0,2 sn). Olay döngüsünde koşarsa o sürede bütün istekler durur;
     # uçlar bu iki sürümü kullanır.

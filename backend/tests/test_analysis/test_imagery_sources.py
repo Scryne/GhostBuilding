@@ -70,7 +70,7 @@ def test_maptiler_adresi_anahtarsiz_kurulmaz(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_esri_adresi_satir_sutun_sirasini_kullanir() -> None:
     url = TileFetcher()._build_url(TileProvider.ESRI, 16, 37932, 25253)
-    assert url.endswith("/tile/16/25253/37932")
+    assert url.split("?")[0].endswith("/tile/16/25253/37932")
 
 
 def test_wayback_secimi_araliga_esit_yayilir() -> None:

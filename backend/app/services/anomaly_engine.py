@@ -262,6 +262,7 @@ class AnomalyEngine:
         self._min_confidence = min_confidence
         # Son analiz çağrısının özeti (tarama görevi ilerleme/sonuç için okur)
         self.last_run: Dict[str, Any] = {}
+        self._unreachable: List[str] = []
 
     # ------------------------------------------------------------------ #
     # analyze — Ana pipeline
@@ -381,6 +382,7 @@ class AnomalyEngine:
         self.last_run = {
             "providers": sorted(provider_tiles.keys()),
             "tile_count": len(provider_tiles),
+            "unreachable": sorted(self._unreachable),
             "building_count": len(osm_buildings),
             "sensitive_count": sum(
                 1 for b in osm_buildings if getattr(b, "is_sensitive", False)
@@ -429,6 +431,7 @@ class AnomalyEngine:
         from app.services.tile_fetcher import TileFetcher, imagery_providers
 
         tiles: Dict[str, Image.Image] = {}
+        self._unreachable: List[str] = []
 
         try:
             async with TileFetcher() as fetcher:
@@ -436,6 +439,7 @@ class AnomalyEngine:
 
                 for provider, img in result.items():
                     tiles[provider.value] = img
+                self._unreachable = list(fetcher.unreachable)
 
             logger.info(
                 "Tile indirme tamamlandi: %d/%d saglayici basarili",
@@ -444,6 +448,7 @@ class AnomalyEngine:
 
         except Exception as exc:
             logger.error("Tile indirme hatasi: %s", exc)
+            self._unreachable = [p.value for p in imagery_providers(lat, lng)]
 
         return tiles
 

@@ -81,7 +81,9 @@ class TileProvider(str, Enum):
 PROVIDER_URL_TEMPLATES: Dict[TileProvider, str] = {
     TileProvider.ESRI: (
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/"
-        "tile/{z}/{y}/{x}"
+        # Görüntü olmayan yerde Esri 200 ile "Map data not yet available" resmi döndürür; motor bunu
+        # fotoğraf sanıp okyanusta %100 fark buluyordu. blankTile=false aynı yerde 404 verir.
+        "tile/{z}/{y}/{x}?blankTile=false"
     ),
     TileProvider.MAPTILER: "https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key={key}",
     # IGN Géoplateforme ortofoto (Fransa, açık lisans, anahtarsız WMTS).
@@ -380,6 +382,9 @@ class TileFetcher:
         self._client: Optional[httpx.AsyncClient] = None
         self._rate_limiter = _TokenBucketRateLimiter(rate=RATE_LIMIT_PER_SECOND)
         self._use_cache = use_cache
+        # Son `fetch_all_providers` çağrısında ULAŞILAMAYAN kaynaklar. O noktada görüntüsü olmayan
+        # (404, boş karo) kaynak burada yer almaz: yeniden denemek onu değiştirmez.
+        self.unreachable: List[str] = []
 
     async def __aenter__(self) -> "TileFetcher":
         self._client = httpx.AsyncClient(
@@ -645,12 +650,20 @@ class TileFetcher:
         if providers is None:
             providers = imagery_providers(lat, lng)
 
+        self.unreachable = []
+
         async def _safe_fetch(provider: TileProvider) -> Tuple[TileProvider, Optional[Image.Image]]:
             try:
                 img = await self.fetch_tile(provider, z, x, y)
                 return (provider, img)
             except TileUnavailable as exc:
-                logger.info("%s", exc)
+                cause = exc.__cause__
+                if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code in (401, 403):
+                    # Anahtar ya da kota sorunu: "burada görüntü yok" demek değildir.
+                    logger.error("[%s] erişim reddedildi: %s", provider.value, exc)
+                    self.unreachable.append(provider.value)
+                else:
+                    logger.info("%s", exc)
                 return (provider, None)
             except Exception as exc:
                 logger.error(
@@ -658,6 +671,7 @@ class TileFetcher:
                     provider.value,
                     str(exc),
                 )
+                self.unreachable.append(provider.value)
                 return (provider, None)
 
         tasks = [_safe_fetch(p) for p in providers]

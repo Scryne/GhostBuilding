@@ -3,8 +3,11 @@ uvicorn==0.54.0
 sqlalchemy==2.0.27
 asyncpg==0.29.0
 geoalchemy2==0.14.4
-redis[hiredis]==5.0.3
-celery==5.3.6
+redis[hiredis]==8.2.1
+celery[redis]==5.7.0
+# kombu celery ile birlikte sabitlenir: serbestken yeni sürümü redis-py şartını yükseltmiş, taze imajda
+# işçi açılır açılmaz VersionMismatch ile düşmüştü.
+kombu==5.7.0
 pydantic-settings==2.2.1
 python-dotenv==1.2.2
 psycopg2-binary==2.9.9
@@ -17,7 +20,6 @@ scikit-image==0.23.2
 minio==7.2.5
 aiofiles==23.2.1
 PyJWT==2.15.0
-passlib[bcrypt]==1.7.4
 bcrypt==4.1.2
 email-validator==2.1.1
 

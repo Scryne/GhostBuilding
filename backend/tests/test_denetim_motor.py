@@ -273,3 +273,85 @@ def test_m15_butun_gorevler_isci_kuyruguna_yonlenir() -> None:
     routes = celery_app.conf.task_routes
     names = [n for n in celery_app.tasks if n.startswith("app.tasks.scan_tasks.")]
     assert names and all(n in routes for n in names)
+
+
+def test_isci_acilis_sinyalleri_calisir() -> None:
+    """İşçinin log kurulumu ancak gerçek açılışta koşar; ayar adı yanlışsa işçi hiç başlamaz."""
+    import logging
+
+    from celery import signals
+
+    import app.tasks.celery_app  # noqa: F401
+
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    try:
+        results = signals.setup_logging.send(sender=None) + signals.worker_init.send(sender=None)
+    finally:
+        root.handlers[:], root.level = handlers, level
+    assert results
+    assert [r for _, r in results if isinstance(r, Exception)] == []
+
+
+def test_kurulu_kombu_redis_surumunu_kabul_eder() -> None:
+    """Uyumsuz üçlüde işçi açılır açılmaz VersionMismatch ile düşüyordu."""
+    from kombu import Connection
+
+    with Connection("redis://127.0.0.1:1/0") as connection:
+        assert connection.transport.channel_errors
+        assert connection.transport.Channel._get_client(MagicMock(global_keyprefix=""))
+
+
+def test_esri_gorsel_olmayan_yerde_yer_tutucu_istemez() -> None:
+    """Okyanus ortasında "Map data not yet available" resmi %100 puanlı bulgu üretiyordu."""
+    from app.services.tile_fetcher import PROVIDER_URL_TEMPLATES, TileProvider
+
+    assert PROVIDER_URL_TEMPLATES[TileProvider.ESRI].endswith("?blankTile=false")
+
+
+@pytest.mark.parametrize(
+    ("unreachable", "retried", "message"),
+    [([], False, "karada bir nokta seçin"), (["esri"], True, "yeniden denenecek")],
+)
+def test_goruntusu_olmayan_nokta_bosuna_denenmez(
+    job_log: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch,
+    unreachable: list[str], retried: bool, message: str,
+) -> None:
+    """Okyanusta görev bir dakika boyunca "kaynaklara ulaşılamadı" deyip dört kez deniyordu."""
+
+    async def analyze(self: Any, *_: Any) -> list[Any]:
+        self.last_run = {"tile_count": 1, "providers": ["maptiler"], "unreachable": unreachable}
+        return []
+
+    monkeypatch.setattr(anomaly_engine.AnomalyEngine, "analyze", analyze)
+    monkeypatch.setattr(scan_tasks.scan_coordinate, "retry", MagicMock(side_effect=Retry("sonra")))
+    with pytest.raises(Retry if retried else scan_tasks.NoImagery):
+        _run_scan(0)
+    assert message in job_log["progress"][-1][1]
+
+
+async def test_karo_yok_ile_kaynak_yok_ayrilir(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from app.services.tile_fetcher import TileFetcher, TileProvider
+
+    codes = {"server.arcgisonline.com": 404, "api.maptiler.com": 403, "data.geopf.fr": 404}
+
+    async def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(codes[request.url.host], request=request)
+
+    async with TileFetcher(use_cache=False) as fetcher:
+        fetcher._client = httpx.AsyncClient(transport=httpx.MockTransport(reply))
+        providers = [TileProvider.ESRI, TileProvider.MAPTILER, TileProvider.IGN]
+        assert await fetcher.fetch_all_providers(48.0, 2.0, 16, providers=providers) == {}
+    assert fetcher.unreachable == ["maptiler"]  # reddedilen anahtar "görüntü yok" sayılmaz
+
+
+def test_sifre_dogrulama_bozuk_hash_ve_eski_uzun_sifre() -> None:
+    from app.services.auth_service import AuthService
+
+    old = "$2b$12$"  # yarım kalmış hash
+    assert AuthService.verify_password("x", old) is False
+    stored = AuthService.hash_password("a" * 72)
+    assert AuthService.verify_password("a" * 72, stored)
+    assert not AuthService.verify_password("a" * 71, stored)
