@@ -7,8 +7,8 @@ Hassas tesisler uydu görüntülerinde çoğu zaman gizlenir: bir sağlayıcı b
 bir başkası mozaikler, üçüncüsü eski bir çekimi gösterir. GhostBuilding bir koordinat için
 Esri World Imagery, MapTiler Satellite ve (Fransa'da) IGN ortofoto karolarını aynı zoom'da indirir,
 aralarındaki piksel ve keskinlik farkını ölçer, bu farkı **sıradan konumlardan ölçülmüş bir taban
-dağılımıyla** kıyaslar. Puan bir "gizli tesis olasılığı" değildir; sinyalin sıradan konumların
-yüzde kaçından sıra dışı olduğunu söyler. Her bulgu karoları yan yana, gerekçesi ve eşik değerleriyle
+dağılımıyla** kıyaslar. Puan bir "gizli tesis olasılığı" değildir; sinyalin, ölçülen sıradan
+konumlara göre ne kadar sıra dışı olduğunu söyler. Her bulgu karoları yan yana, gerekçesi ve eşik değerleriyle
 birlikte gösterilir; son kararı topluluk doğrulaması verir.
 
 ![Île Longue, Esri World Imagery altlığında: denizaltı üssü bulanık bir yamayla örtülü](docs/screenshots/harita-ile-longue-esri.webp)
@@ -25,7 +25,7 @@ gizleniyor: Esri'de bulanık bir yama, MapTiler'da piksel mozaiği.
 | **Tarama** | Bir koordinat (ya da ızgara) için tüm uygun kaynaklardan z16 karo indirir. Tarama giriş ister, çünkü her tarama MapTiler kotasından harcar. Celery kuyruğunda çalışır, ilerleme bildirilir. |
 | **Görüntü farkı** | Karolar aynı boyuta ölçeklenir; SSIM, mutlak fark ve histogram ayrışmasıyla "en farklı iki kaynak" bulunur. |
 | **Sansür (bulanıklık)** | Laplacian varyansı, FFT'de yüksek frekans kaybı ve bölgesel bulanıklık haritasıyla bir kaynağın diğerlerinden belirgin biçimde bulanık olup olmadığı ölçülür. Her kural isabeti gerekçe olarak yazılır ve puan katkısını taşır. |
-| **Puanlama** | Ham ölçümler taban dağılımına göre 0–100'e çevrilir: taban p90'a kadar 0, p90→p99 arası 0→50, p99 üstü 50→100. 50 çizgisi "sıradan konumların %99'u" demektir. |
+| **Puanlama** | Ham ölçümler taban dağılımına göre 0–100'e çevrilir: taban p90'a kadar 0, p90→p99 arası 0→50, p99 üstü 50→100. 50 çizgisi ölçülen 60 sıradan konumun 58'inin altında kaldığı değerdir (iki kaynakta 40'ın 39'u, üç kaynakta 20'nin 19'u). |
 | **Bulgu** | Eşiği geçen sonuç PostGIS'e yazılır; aynı konum yeniden tarandığında kayıt güncellenir (tarama sayısı artar), kopya üretilmez. |
 | **Doğrulama** | Kayıtlı kullanıcılar oy verir. 10+ etkin oy ve %75 onayla bulgu doğrulanır, 5+ oy ve %25 altı onayla reddedilir. İsabetli oy güven puanını artırır; güven puanı 55'i geçen kullanıcının oyu iki kat sayılır. |
 
@@ -70,7 +70,7 @@ fark sıradan konumların içinde kalıyor. Demo verisi yalnız bu taramadan gel
 
 ```
             ┌──────────── Next.js 16 (MapLibre) ─────────────┐
-            │ harita · karo masası · keşfet · doğrulama      │
+            │ harita · bulgu sahnesi · keşfet · doğrulama    │
             └──────────────────────┬─────────────────────────┘
                                    │ REST /api/v1
 ┌──────────────────────────────────▼──────────────────────────────────┐
@@ -96,7 +96,8 @@ Frontend: Next.js 16, React 19, MapLibre GL 6, Tailwind. Tasarım dili [DESIGN.m
 | Esri Wayback | Tarihsel sürümler | Esri atfı |
 | MapTiler Satellite | Analiz karosu + altlık | API anahtarı (`MAPTILER_API_KEY`), © MapTiler atfı |
 | IGN Géoplateforme ortofoto | Fransa'da üçüncü kaynak + altlık | Licence Ouverte Etalab 2.0, anahtarsız |
-| OpenStreetMap / CARTO | Açık ve koyu harita altlığı, yer arama, (açıksa) bina verisi | ODbL, © OpenStreetMap contributors |
+| OpenStreetMap, OpenFreeMap | Harita altlığı, yer arama, (açıksa) bina verisi | ODbL, © OpenStreetMap contributors, © OpenMapTiles |
+| AWS Terrain Tiles | Kabartma; hazır görüntü olarak depoda, çalışırken istek atılmaz | SRTM, GMTED2010, ETOPO1, EU-DEM atfı |
 
 Tüm istekler projeyi tanıtan sabit bir User-Agent ile yapılır. Atıflar her karonun yanında
 gösterilir. Ayrıntı: [docs/data-sources.md](docs/data-sources.md).
@@ -156,10 +157,10 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## Durum
 
-- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 54 test. CI her push'ta
+- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 101 test. CI her push'ta
   bunları, göçleri ve üretim yığınının açılışını koşar.
 - Bilinen açık: Pillow 13.0.0'da CVE-2026-137940. Düzeltme sürümü yayımlanana kadar bağımlılık denetimi bilerek kırmızı.
-- Lighthouse (mobil, yerel, 2026-12-31): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette 100, haritada 80.
+- Lighthouse (mobil, yerel, 2027-01-01): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette 97, bulguda 85, haritada 88.
 - Staging dağıtım iş akışı elle tetiklenir; henüz bir sunucu yok.
 
 ## Ekranlar

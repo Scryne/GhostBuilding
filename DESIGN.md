@@ -82,7 +82,8 @@ söyler ya da söyleyen yere bir adım uzaktadır.
 
 - Harita ekranı tam sayfadır; denetimler ve tek panel onun üstünde yüzer. Panel aynı yerde listeyi, bulguyu ya da referans
   yerini gösterir. Telefonda panel alttan iki kademeli çekmecedir.
-- Bulgu sayfası sahneyle açılır: istif o yerin gerçek haritasının üstünde, haritayla aynı kamerada durur.
+- Bulgu sayfası sahneyle açılır: istif o yerin gerçek haritasının üstünde, haritayla aynı kamerada durur. Telefonda zemin
+  hazır kabartmadır; canlı harita yavaş cihazda sahneyi takar.
 - Sahnenin altı kart yığını değildir; kanıt tam genişlikte bantlarla sürer: sıradan yerler arasındaki yeri, gerekçe, arşiv,
   topluluk ve künye.
 - Kart yalnız haritanın ya da kabartmanın üstünde yüzen panel, sahne ve form içindir. Bir bölümün içinde kart açılmaz.
@@ -101,6 +102,8 @@ söyler ya da söyleyen yere bir adım uzaktadır.
 
 - **İstif:** Esri altta, IGN üstte; sıra her ekranda aynıdır. Aralık yalnız puana bağlıdır, süs için açılmaz.
 - **Sahne:** beş bakış aynı yaprakların hareketidir. İstif, yan yana ve perde arasında yapraklar yatıp yerine kayar.
+- **Küme:** haritada kutuları değen istifler en yüksek puanlının altında toplanır ("+4"); basınca açılır, aynı karodakiler
+  listelenir.
 - **Kıyas şeridi:** bükülü eksen, p90 ve p99 çizgisi; sıradan yerlerin gerçek karoları gizlenmeden durur, çizgiyi geçen adıyla yazılır.
 - **Örneklem dili:** "%99" yazılmaz; "ölçülen 20 yerin 19'u" yazılır.
 - Hareket yalnız `transform` ve `opacity` ile; 160 ms basma, 240 ms panel, 640 ms sahne. Azaltılmış harekette sahne doğrudan son

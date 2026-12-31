@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { authApi, getApiError, getApiErrorCode } from "@/lib/api";
 import { PASSWORD_HINT, PASSWORD_MISMATCH, USERNAME_HINT, newPasswordSchema, usernameSchema } from "@/lib/account";
 import { clearTokens } from "@/lib/session";

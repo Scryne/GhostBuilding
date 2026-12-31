@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { authApi, getApiError } from "@/lib/api";
 import {
   PASSWORD_HINT,

@@ -10,7 +10,8 @@ kimliği, Referer ya da kota aşma yoktur. Atıflar arayüzde her karonun ve alt
 | Esri Wayback | `waybackconfig.json` + sürüm karoları | Bulgu sayfasındaki zaman şeridi (kanıt, puana katılmaz) | Esri atfı |
 | MapTiler Satellite | `api.maptiler.com/tiles/satellite-v2` | Analiz karosu, altlık | `MAPTILER_API_KEY`; anahtarı alan adınıza kısıtlayın; atıf "© MapTiler" |
 | IGN Géoplateforme | `data.geopf.fr` WMTS ortofoto | Fransa'da üçüncü kaynak, altlık | Licence Ouverte Etalab 2.0, anahtarsız |
-| CARTO açık ve koyu altlık | `basemaps.cartocdn.com` | Harita altlığı | © OpenStreetMap contributors, © CARTO |
+| OpenFreeMap | `tiles.openfreemap.org` vektör karoları | Yol, su, sınır ve yer adları. Düşerse harita kabartmayla çalışır | © OpenMapTiles, veri © OpenStreetMap contributors; anahtarsız |
+| AWS Terrain Tiles | Çalışırken istek yok: `frontend/scripts/kabartma.py` bir kez indirip `frontend/public/kabartma`'yı üretti | Kabartma zemin | Atıf: SRTM, GMTED2010, ETOPO1, EU-DEM |
 | OpenStreetMap Overpass | `overpass-api.de` | Bina verisi (yalnız bina dedektörü açıksa) | ODbL |
 | OpenStreetMap Nominatim | `nominatim.openstreetmap.org` | Yer adı arama; önbellekli, sunucu başına saniyede en çok bir istek | ODbL, atıf sonuç listesinde |
 | Microsoft Global ML Building Footprints | açık veri dosyaları | Bulgu sayfasındaki bağımsız tanık (kanıt, puana katılmaz) | ODbL |

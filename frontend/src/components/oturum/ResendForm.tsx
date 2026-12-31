@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { authApi, getApiError, getApiErrorCode } from "@/lib/api";
 import { emailSchema } from "@/lib/account";
 import type { ResendVerificationRequest } from "@/lib/types";

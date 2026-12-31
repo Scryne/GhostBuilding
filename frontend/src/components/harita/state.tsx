@@ -22,7 +22,7 @@ import { isBasemap, type BasemapId } from "./basemaps";
 
 // Referans taramasının bulguları Batı Avrupa'da; ilk açılış onları gösterir.
 export const INITIAL_VIEW: MapViewport = { latitude: 46.2, longitude: 0.2, zoom: 4.45 };
-export const PHONE_VIEW: MapViewport = { latitude: 45.4, longitude: 1.4, zoom: 3.95 };
+export const PHONE_VIEW: MapViewport = { latitude: 46.3, longitude: 0.4, zoom: 3.7 };
 
 /** Adresteki görünüm; koordinat yoksa ya da bozuksa null. */
 export function parseView(search: string): MapViewport | null {

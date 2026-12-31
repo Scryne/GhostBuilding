@@ -1,6 +1,6 @@
 # Arayüz işlev envanteri (31 Aralık 2026)
 
-Kaynak: `5f7ff5c` üzerindeki `frontend/src`. Bu liste yeni arayüzün kabul ölçütüdür: her satır yeni arayüzde bir yer bulur, hiçbir işlev kaldırılmaz. Görünüm burada anlatılmaz. Liste koddan okunarak çıkarıldı; satırlar bu turda çalışan uygulamada tek tek denenmedi.
+Kaynak: `5f7ff5c` üzerindeki `frontend/src`. Bu liste yeni arayüzün kabul ölçütüdür: her satır yeni arayüzde bir yer bulur, hiçbir işlev kaldırılmaz. Görünüm burada anlatılmaz. Yeni arayüzdeki yerleri ve nasıl denendikleri [denetim belgesinde](denetim-2026-12-30.md) (1 Ocak 2027): listedeki işlevlerin hepsi taşındı.
 
 ## 1. Rotalar
 
@@ -114,7 +114,7 @@ Konum alınamadı · Kopyalanamadı (koordinat açıklamada) · Tarama başlatı
 
 ## 9. Sorular
 
-Hiçbiri bu turda değiştirilmedi.
+1, 2 ve 5 yapıldı. 3, 4 ve 6 açık: arayüzsüz uçlar, sayfasız korumalı adresler ve API'nin eşik altı sonucu döndürmemesi.
 
 1. Haritadaki süzgeç ve altlık adreste tutulmuyor; paylaşılan bağlantı aynı görünümü açmıyor. Eklensin mi?
 2. Harita en çok 100 kayıt alıyor ve kategoriyi istemcide süzüyor; daha çok kayıt olunca eksik gösterir. Süzme sunucuya geçsin mi?

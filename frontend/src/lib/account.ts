@@ -1,5 +1,5 @@
 // Hesap kuralları: sunucudaki AuthService.validate_password ve RegisterRequest ile aynı.
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const PASSWORD_HINT = "En az 8 karakter, 1 büyük harf ve 1 rakam.";
 export const USERNAME_HINT = "3–30 karakter; İngilizce harf, rakam ve alt çizgi.";

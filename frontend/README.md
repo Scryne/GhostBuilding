@@ -11,9 +11,12 @@ npm run lint && npm run typecheck && npm test && npm run build
 | Klasör | İçerik |
 |---|---|
 | `src/app` | Rotalar: harita, `/explore`, `/explore/[id]`, `/auth/*`, `/profile/[username]`, `/api/og` |
-| `src/components/masa` | Karo karşılaştırması: yan yana, perde, fark, değiştir |
-| `src/components/bulgu` | Kanıt sütunu: puan, gerekçe, zaman şeridi, bina izi, topluluk, künye |
-| `src/components/harita` | Harita tuvali, dizin, arama, tarama kartı |
-| `src/lib` | API istemcisi, oturum deposu, biçimleme ve puan cümleleri |
+| `src/components/istif` | İstif, karo ve hazır kabartma zemin |
+| `src/components/sahne` | Karo karşılaştırması: istif, yan yana, perde, fark, değiştir; hepsi aynı yaprakların hareketi |
+| `src/components/bulgu` | Bulgunun kanıtı: puan, sıradan yerlerle kıyas, gerekçe, zaman şeridi, bina izi, topluluk, künye |
+| `src/components/harita` | Harita tuvali, kümeleme, panel, arama, tarama kartı |
+| `src/lib` | API istemcisi, oturum deposu, biçimleme ve puan cümleleri, renk tonu ölçümü |
+| `src/olcum`, `public/karo` | Kayıtlı ölçümlerden üretilen yerler ve karoları (`scripts/yerler.py`) |
+| `public/kabartma` | Hazır kabartma (`scripts/kabartma.py`) |
 
-Harita durumu adreste yaşar: `/?a=<bulgu>&lat=&lng=&z=`; keşfet süzgeçleri `?kategori=&durum=&puan=&sira=&sayfa=`.
+Harita durumu adreste yaşar: `/?a=<bulgu>&r=<referans yeri>&lat=&lng=&z=&altlik=&kategori=&puan=`; keşfet süzgeçleri `?kategori=&durum=&puan=&sira=&sayfa=`.

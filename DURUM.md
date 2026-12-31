@@ -3,7 +3,7 @@
 > **Ne bu dosya:** sertifika değil **envanter**. Ölçülen gerçek durum; "kapalı" ya da "yok" yazan
 > satır kusur değil, kayıt. Kapanış standardı: `ScryneOS/🎯 100-Command-Center/Kapanis-Standardi.md`
 
-**Ölçüm tarihi:** 2026-12-31. Aşağıdaki eski turlar kendi tarihlerinin kaydıdır; güncel olan ilk bölümdür.
+**Ölçüm tarihi:** 2027-01-01. Aşağıdaki eski turlar kendi tarihlerinin kaydıdır; güncel olan ilk bölümdür.
 **Tek cümle:** Üç resmî uydu kaynağını kalibre edilmiş tabana göre karşılaştıran motor uçtan uca
 çalışıyor; referans taramasında 20 tesisin 2'si işaretlendi, 7 kontrol konumunun hiçbiri.
 
@@ -13,10 +13,10 @@ Bulgu bulgu kapanış, kararlar ve eski → yeni işlev tablosu: `docs/denetim-2
 
 - **Motor:** taban 40 + 20 konumda, tarihsel ölçüm 60 + 20 + 7 konumda yeniden alındı. Avord 89,6, Volkel 76,5. Île Longue
   işaretlenmiyor: önceki sonuç, üç kaynaklı konuma iki kaynaklı taban uygulanmasından geliyordu.
-- **Ölçüm:** backend 346 test + gerçek PostGIS'te 10, ön yüz 54 test (ilk kez), ruff/eslint/tsc/derleme temiz, `npm audit` 0.
-- **Ön yüz baştan yapıldı** ("Işıklı masa", `DESIGN.md`). Oturumlu akışlar (kayıt, giriş, oy, tarama, profil) gerçek yığında
-  tarayıcıda gezildi. 5 rota × 4 genişlik: 0 taşma, 0 konsol hatası; axe 0 ihlal.
-- **Lighthouse (mobil, yerel):** harita 80/100/100/100, keşfet 100/100/100/100, bulgu 100/100/100/69 (incelenmemiş bulgu `noindex`).
+- **Ölçüm:** backend 346 test + gerçek PostGIS'te 10, ön yüz 101 test, ruff/eslint/tsc/derleme temiz, `npm audit` 0.
+- **Ön yüz ikinci kez baştan yapıldı** (Kabartma, `DESIGN.md`; ilk hali "Işıklı masa" reddedildi). Oturumlu akışlar (kayıt, giriş, oy, tarama, profil) gerçek yığında
+  tarayıcıda gezildi. 11 ekran × 4 genişlik: 0 taşma; axe 0 ihlal; konsolda yalnız 404 sayfasının kendi yanıtı.
+- **Lighthouse (mobil, yerel):** harita 88/100/100/100, keşfet 97/100/100/100, bulgu 85/100/100/69 (incelenmemiş bulgu `noindex`).
 - **CI:** PostGIS testleri, ön yüz testleri ve üretim yığınının gerçek açılışı eklendi.
 - **Açık (dışa bağlı):** Pillow CVE-2026-137940. Düzeltme 13.1.0, duyurulan tarih 2027-01-02; çıkana kadar bağımlılık denetimi
   kırmızı, susturulmadı. Çıkınca `backend/requirements.txt` yükseltilir.

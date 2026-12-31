@@ -37,7 +37,7 @@ Toplam (en fazla 100) ham sansür skorudur.
 | 3 kaynak (+ IGN) | 20 Fransız konumu, z16 | %91,9 / %98,9 | 21 / 58,4 |
 
 Dönüşüm doğrusaldır: taban p90'a kadar 0, p90→p99 arası 0→50, p99→100 arası 50→100. Bir sinyal
-50'yi geçerse sıradan konumların %99'undan sıra dışıdır. Üç kaynakta ölçü üç çiftin en büyüğü olduğu
+50'yi geçerse, ölçülen sıradan konumlardan p99 çizgisinin altında kalanlardan (40'ın 39'u, 20'nin 19'u) sıra dışıdır. Üç kaynakta ölçü üç çiftin en büyüğü olduğu
 için dağılım yukarı kayar; iki kaynaklı eşik orada sıradan 20 konumun 5'ini işaretlerdi.
 
 Kalibrasyondan önceki eşikler (%15 / %30) sıradan 40 konumun 39'unu ve 37'sini aşıyordu.
