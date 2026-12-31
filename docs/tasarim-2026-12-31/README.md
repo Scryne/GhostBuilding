@@ -1,6 +1,6 @@
 # Kapı A: üç tasarım yönü (31 Aralık 2026)
 
-Durum: yön seçilmedi. Bu klasörde yalnız kendi prototiplerimizin kareleri var; komşu ürünlerin ekran görüntüleri depoya konmadı. Karolar, puanlar ve arşiv kareleri gerçektir (`docs/reference-scan.json`). İşlevlerin tam listesi: [`docs/arayuz-islev-envanteri.md`](../arayuz-islev-envanteri.md).
+Durum: **1, Kabartma seçildi** ve `DESIGN.md`'ye işlendi. Kalabalık'tan sıradan yerlerle kıyas şeridi alındı. Bu klasörde yalnız kendi prototiplerimizin kareleri var; komşu ürünlerin ekran görüntüleri depoya konmadı. Karolar, puanlar ve arşiv kareleri gerçektir (`docs/reference-scan.json`). İşlevlerin tam listesi: [`docs/arayuz-islev-envanteri.md`](../arayuz-islev-envanteri.md).
 
 Karo atıfları: Esri, Maxar, Earthstar Geographics, and the GIS User Community · © MapTiler © OpenStreetMap contributors · © IGN – Géoplateforme (Licence Ouverte Etalab 2.0). Harita: OpenFreeMap © OpenMapTiles, OpenStreetMap; yükseklik: Mapzen, SRTM, ETOPO1.
 
@@ -66,6 +66,6 @@ Kabartma. Ürünün ne yaptığını açıklama istemeden gösteriyor ve incelen
 
 ## Seçimden önce bilinmesi gerekenler
 
-1. **İşaretlenen iki yerde fark neredeyse yalnız renk tonu.** Karoların kanal ortalaması ve yayılımı eşitlenip aynı `PixelDiffAnalyzer` yeniden koşulduğunda Avord %99,8'den %5,2'ye, Volkel %92,1'den %4,9'a iniyor; Montpellier %91,7'den %95,5'e çıkıyor. Gözle görülür biçimde bulanık olan Île Longue, Valduc ve Istres ise çizginin altında. Bu tek seferlik bir ölçümdür, algoritma değiştirilmedi.
+1. **İşaretlenen iki yerde fark neredeyse yalnız renk tonu.** Kanal ortalaması ve yayılımı eşitlenince Avord %99,8'den %7,0'a, Volkel %92,1'den %5,6'ya iniyor. Bulanık görünen Île Longue, Valduc, Istres ve Luxeuil ise çizginin altında kalıyor. Yöntem ve bütün yerler: [denetim belgesi](../denetim-2026-12-30.md#ton-farkı-ölçümü-2026-12-31). Algoritma değiştirilmedi.
 2. **"Sıradan yerlerin %99'u" ifadesi örneklemden büyük.** Üç kaynaklı taban 20 yer; %98,94 çizgisi ara değerdir ve bir sıradan yer (%99,67) onu geçiyor. İki kaynaklı tabanda da 40 yerin biri geçiyor. Prototipler bu yüzden "20 yerin 19 tanesi" diyor.
 3. Kabartma'daki gölgeli yükselti yeni bir dış kaynak (AWS Terrain Tiles) ister; CSP ve veri kaynakları belgesi değişir.
