@@ -54,6 +54,7 @@ export function GizemEkrani({ first = null, listed, counts }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const [labels, setLabels] = useState(true);
   const [noMap, setNoMap] = useState(false);
+  const [satellite, setSatellite] = useState(true);
   // Yıl ve eğim açık yere aittir; başka yere geçince kendiliğinden sıfırlanır.
   const [tools, setTools] = useState<{ slug: string | null; year: number; tilted: boolean }>({ slug: null, year: WAYBACK_YEARS.length, tilted: false });
   const { year, tilted } = tools.slug === slug ? tools : { year: WAYBACK_YEARS.length, tilted: false };
@@ -266,7 +267,13 @@ export function GizemEkrani({ first = null, listed, counts }: Props) {
               onView={onView}
               onYear={setShownRelease}
               onFail={() => setNoMap(true)}
+              onSatellite={setSatellite}
             />
+            <div role="status" className="pointer-events-none absolute left-4 right-16 top-4 z-[3] flex justify-center">
+              {!satellite && (
+                <p className="rounded-sm bg-surface px-4 py-2.5 text-[0.9375rem]">Uydu görüntüsü şu an gelmiyor. Yerler ve dosyaları çalışıyor; bağlantınızı kontrol edin.</p>
+              )}
+            </div>
             <div className="pointer-events-none absolute inset-x-2 bottom-2 z-[3] flex flex-wrap items-end gap-2 pr-9 lg:inset-x-4 lg:bottom-9 lg:pr-0">
               {selected && (
                 <div className="pointer-events-auto max-w-xl flex-[1_1_16rem] rounded-md bg-surface px-4 pb-0.5 pt-2 text-[0.9375rem]">

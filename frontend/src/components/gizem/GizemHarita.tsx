@@ -17,11 +17,11 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { YEAR_TILES, registerYearTiles } from "./yilKarosu";
+import { NOW_TILES, YEAR_TILES, registerTiles } from "./yilKarosu";
 import { KINDS, distanceKm, photoFallback, photoUrl, type Place } from "@/lib/gizem";
 
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
-registerYearTiles();
+registerTiles();
 
 export interface Point {
   en: number;
@@ -31,9 +31,9 @@ export interface Point {
 export type View = (place: Place) => boolean;
 
 const RAD = Math.PI / 180;
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false";
 const TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const RELIEF_ZOOM = 8;
+const SATELLITE_MISSES = 4;
 const LABELS = ["sinir", "ulke", "sehir", "kasaba"];
 
 const label = (id: string, filter: FilterSpecification, zooms: [number, number], sizes: [number, number, number, number], opacity: number): LayerSpecification => ({
@@ -59,7 +59,7 @@ const STYLE: StyleSpecification = {
   projection: { type: "globe" },
   sky: { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0], "sky-color": "#0b1a26", "horizon-color": "#31505f", "fog-color": "#1b3039" },
   sources: {
-    uydu: { type: "raster", tileSize: 256, maxzoom: 18, tiles: [ESRI], attribution: "Uydu: Esri, Maxar, Earthstar · Yükselti: Mapzen" },
+    uydu: { type: "raster", tileSize: 256, maxzoom: 18, tiles: [NOW_TILES], attribution: "Uydu: Esri, Maxar, Earthstar · Yükselti: Mapzen" },
     ad: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
     yer: {
       type: "geojson",
@@ -165,15 +165,18 @@ interface Props {
   /** Seçilen yılın görüntüsü ekrana geldi. */
   onYear: (release: string | null) => void;
   onFail: () => void;
+  /** Uydu servisi art arda yanıt vermeyince false, ilk görüntü gelince true. */
+  onSatellite: (ok: boolean) => void;
 }
 
-export default function GizemHarita({ places, selected, near, release, tilted, labels, onOpen, onView, onYear, onFail }: Props) {
+export default function GizemHarita({ places, selected, near, release, tilted, labels, onOpen, onView, onYear, onFail, onSatellite }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const markers = useRef(new Map<string, Marker>());
 
   const fail = useEffectEvent(onFail);
   const done = useEffectEvent(onYear);
+  const satellite = useEffectEvent(onSatellite);
   const open = useEffectEvent((id: string) => {
     const place = places.find((p) => p.id === id);
     if (place) onOpen(place);
@@ -238,8 +241,17 @@ export default function GizemHarita({ places, selected, near, release, tilted, l
     m.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
     m.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
 
-    // Tek tek gelmeyen karolar haritayı bozmaz; konsola yığılmasınlar.
-    m.on("error", () => undefined);
+    // Tek tek gelmeyen karolar haritayı bozmaz; konsola yığılmasınlar. Uydu görüntüsü art arda
+    // gelmiyorsa ekran bunu söyler, ilk gelen karoda uyarı kalkar.
+    let misses = 0;
+    m.on("error", (e) => {
+      if ((e as { sourceId?: string }).sourceId === "uydu" && ++misses === SATELLITE_MISSES) satellite(false);
+    });
+    m.on("sourcedata", (e) => {
+      if (e.sourceId !== "uydu" || e.tile?.state !== "loaded") return;
+      if (misses >= SATELLITE_MISSES) satellite(true);
+      misses = 0;
+    });
 
     const tip = new Popup({ closeButton: false, closeOnClick: false, offset: 12, className: "ipucu" });
     m.on("click", "nokta", (e) => {

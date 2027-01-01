@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sorgusuyla oraya yönlenir.
 - **Oy:** `GET /places/{id}/votes`, `PUT|DELETE /places/{id}/vote`, göç `a5`.
 - **Arayüz:** bütün sayfalar koyu dile geçti; telefonda ekrandan taşan hesap düğmesi düzeltildi.
+- **Yakınlık:** her yer gerçek boyuna göre açılır; 175 kraterin çapı ve büyük doğal yerlerin ölçüsü kaynaktan alındı.
+- **Konum:** kaynakla karşılaştırılan yerlerden 13'ü düzeltildi; var olmadığı anlaşılan adalar ve belirsiz noktalar "yaklaşık" sayılır.
+- **Eksik karo:** bir ölçekte uydu görüntüsü yoksa üst ölçeğin parçası büyütülür; servis kesilirse ekran söyler.
 
 ### Aralık 2026 denetimi
 Ayrıntı: `docs/denetim-2026-12-30.md`.
