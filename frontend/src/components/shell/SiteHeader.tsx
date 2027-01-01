@@ -13,7 +13,8 @@ const NAV = [
   { href: "/explore", label: "Bulgular" },
 ];
 const PILL = "pointer-events-auto rounded-lg bg-surface shadow-float";
-const ITEM = "press flex min-h-[3.25rem] items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[0.9375rem] max-[359px]:px-2.5 font-semibold hover:bg-tint";
+const ITEM = "press flex items-center gap-2 whitespace-nowrap text-[0.9375rem] font-semibold hover:bg-tint";
+const SOLO = "min-h-[3.25rem] rounded-lg px-4 max-[359px]:px-2.5";
 
 /**
  * Zeminin üstünde yüzen üst sıra; bütün sayfalar kabartmayla ya da sahneyle başladığı için kendi
@@ -35,11 +36,11 @@ export function SiteHeader({ search, actions }: { search?: ReactNode; actions?: 
           <LogoMark />
           <span className={cn("hidden font-display text-lg font-extrabold tracking-tight", onMap ? "xl:inline" : "sm:inline")}>GhostBuilding</span>
         </Link>
-        <nav aria-label="Ana gezinme" className={cn(PILL, "shrink-0", onMap ? "hidden md:flex" : "flex")}>
+        <nav aria-label="Ana gezinme" className={cn(PILL, "shrink-0 p-1", onMap ? "hidden md:flex" : "flex")}>
           {NAV.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(ITEM, active && "bg-ink text-white hover:bg-deep")}>
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(ITEM, "min-h-11 rounded-md px-3.5 max-[359px]:px-2", active && "bg-ink text-white hover:bg-deep")}>
                 {item.label}
               </Link>
             );
@@ -57,7 +58,7 @@ export function SiteHeader({ search, actions }: { search?: ReactNode; actions?: 
 
 function Account({ short }: { short: boolean }) {
   const { status, user } = useAuth();
-  const link = cn(PILL, ITEM, short && "max-sm:px-3.5");
+  const link = cn(PILL, ITEM, SOLO, short && "max-sm:px-3.5");
   const text = short ? "max-sm:sr-only" : undefined;
   // Oturum okunurken "Giriş yap" yazıp sonra değiştirmek yanıltır; yer tutulur, metin beklenir.
   if (status === "loading") return <span className={cn(PILL, "min-h-[3.25rem] w-[3.25rem] sm:w-28")} aria-hidden />;
