@@ -1,13 +1,15 @@
 "use client";
 
+import { useRef } from "react";
 import type { AnomalyDetail, ScoreBreakdown } from "@/lib/types";
 import { providerMeta } from "@/lib/domain";
 import { formatScore } from "@/lib/format";
 import { isUnusual } from "@/lib/score";
-import { mostlyTone } from "@/lib/ton";
+import { mostlyTone, toneSentence } from "@/lib/ton";
 import { baselineFor, baselineMatches, lineSample, percent, type Baseline } from "@/lib/yerler";
 import { ofThem } from "@/lib/ek";
 import { cn } from "@/lib/cn";
+import { useNear } from "@/hooks/useIdle";
 import { useToneShare } from "@/hooks/useToneShare";
 import { ScoreRuler } from "@/components/ui/ScoreRuler";
 import { Section } from "./Section";
@@ -80,18 +82,17 @@ const capital = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 
 /** Fark esasen renk tonuysa bunu saklamaz; yalnız gerçekten hesaplanmışsa konuşur. */
 function Tone({ detail }: { detail: AnomalyDetail }) {
-  const tone = useToneShare(detail);
-  if (!tone) return null;
+  const box = useRef<HTMLDivElement>(null);
+  const tone = useToneShare(detail, useNear(box));
   const [a, b] = (detail.meta_data?.max_diff_pair ?? []).map((p) => providerMeta(p).short);
   return (
-    <div className="kare-belir rounded-lg bg-sand/30 p-5" role="note">
-      <p className="type-heading">{mostlyTone(tone) ? "Farkın çoğu renk tonu" : "Fark yalnız renk tonu değil"}</p>
-      <p className="mt-1 text-[0.9375rem]">
-        {a} ile {b} arasındaki {percent(tone.raw)} fark, iki karonun renk tonu eşitlenince {percent(tone.equalized)} oluyor.{" "}
-        {mostlyTone(tone)
-          ? "Yani iki kaynak büyük ölçüde aynı şeyi, başka renkte gösteriyor. Puan bu ayrımı yapmaz."
-          : "Renk dışında da görünür bir ayrılık var; ne olduğunu karolardan siz okuyun."}
-      </p>
+    <div ref={box} className={cn(!tone && "!m-0")}>
+      {tone && (
+        <div className="kare-belir rounded-lg bg-sand/30 p-5" role="note">
+          <p className="type-heading">{mostlyTone(tone) ? "Farkın çoğu renk tonu" : "Fark yalnız renk tonu değil"}</p>
+          <p className="mt-1 text-[0.9375rem]">{toneSentence(tone, a, b, detail.images.length, percent)}</p>
+        </div>
+      )}
     </div>
   );
 }

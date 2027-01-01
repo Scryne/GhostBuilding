@@ -44,16 +44,17 @@ async function measure(a: string, b: string, recorded: number): Promise<ToneShar
  * En farklı çiftin farkında renk tonunun payı; kanıt karolarından tarayıcıda hesaplanır. Karo
  * okunamazsa ya da hesap kayıttaki ölçümü vermezse referans ölçümüne bakılır; o da yoksa null kalır ve ekranda bir şey söylenmez.
  */
-export function useToneShare(detail: AnomalyDetail): ToneShare | null {
+export function useToneShare(detail: AnomalyDetail, ready: boolean): ToneShare | null {
   const recorded = detail.meta_data?.score_breakdown?.raw_max_diff;
   const [a, b] = (detail.meta_data?.max_diff_pair ?? []).map((p) =>
     resolveMediaUrl(detail.images.find((i) => i.provider.toLowerCase() === p.toLowerCase())?.image_url ?? "")
   );
   const { data } = useSWR(
-    a && b && recorded != null ? ["ton", a, b, recorded] : null,
+    ready && a && b && recorded != null ? ["ton", a, b, recorded] : null,
     () => measure(a!, b!, recorded!),
     { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
   );
+  if (!ready) return null;
   if (data) return data;
   const known = recorded == null ? null : measuredTone(detail.lat, detail.lng, recorded);
   return known == null ? null : { raw: recorded!, equalized: known };

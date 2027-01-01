@@ -74,5 +74,18 @@ export function toneShare(a: Pixels, b: Pixels, recorded: number): ToneShare | n
   return { raw, equalized: (diffPercent(matchTone(a, b), b) + diffPercent(a, matchTone(b, a))) / 2 };
 }
 
+/**
+ * Ekrandaki cümle. Hesap yalnız puanı belirleyen çiftindir; kaynak ikiden çoksa bu açıkça yazılır,
+ * çünkü öteki çiftlerin eşitlenmiş farkı başkadır.
+ */
+export function toneSentence(t: ToneShare, a: string, b: string, providers: number, percent: (v: number) => string): string {
+  const pair = providers > 2 ? `Puanı belirleyen çift ${a} ile ${b}` : `${a} ile ${b}`;
+  const drop = t.equalized < 0.05 ? "farktan geriye bir şey kalmıyor" : `${percent(t.equalized)} fark kalıyor`;
+  const meaning = mostlyTone(t)
+    ? "Yani iki kaynak büyük ölçüde aynı şeyi, başka renkte gösteriyor. Puan bu ayrımı yapmaz."
+    : "Renk dışında da görünür bir ayrılık var; ne olduğunu karolardan siz okuyun.";
+  return `${pair}: piksellerin ${percent(t.raw)} kadarı farklı, bu iki karonun renk tonu eşitlenince ${drop}. ${meaning}`;
+}
+
 /** Farkın yarısından çoğu tonla açıklanıyorsa "esasen renk tonu" denir. */
 export const mostlyTone = (t: ToneShare) => t.equalized <= t.raw / 2;

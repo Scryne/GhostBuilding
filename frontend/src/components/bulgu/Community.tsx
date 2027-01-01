@@ -8,6 +8,7 @@ import { authApi, getApiError, verificationApi } from "@/lib/api";
 import { VOTES, VOTE_ORDER } from "@/lib/domain";
 import { formatRelativeTime } from "@/lib/format";
 import { loginHref } from "@/lib/site";
+import { useIdle } from "@/hooks/useIdle";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/hooks/useAuth";
 import { VerificationVote, type VerificationSummary } from "@/lib/types";
@@ -21,7 +22,8 @@ const COMMENT_MAX = 2000;
 
 export function Community({ anomalyId, onVoted }: { anomalyId: string; onVoted: () => void }) {
   const { isAuthenticated, isLoading, user } = useAuth();
-  const { data: summary, error, mutate } = useSWR<VerificationSummary>(["verification-summary", anomalyId], () =>
+  const idle = useIdle();
+  const { data: summary, error, mutate } = useSWR<VerificationSummary>(idle ? ["verification-summary", anomalyId] : null, () =>
     verificationApi.getSummary(anomalyId)
   );
   // Özet yalnız ilk sayfayı taşır; kullanıcının eski oyu orada olmayabilir.

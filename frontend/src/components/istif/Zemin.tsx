@@ -28,6 +28,7 @@ export function Zemin({
   tilt = 0,
   turn = 0,
   reach = { x: 700, y: 500 },
+  first = false,
   className,
   children,
 }: {
@@ -37,6 +38,8 @@ export function Zemin({
   tilt?: number;
   turn?: number;
   reach?: { x: number; y: number };
+  /** İlk ekranın zemini: telefonda görünmeyen uzak karolar hiç inmez, ortadakiler sıra beklemez. */
+  first?: boolean;
   className?: string;
   /** Zeminle birlikte eğilen katman (izler). */
   children?: ReactNode;
@@ -58,6 +61,9 @@ export function Zemin({
   const ahead = (t: { x: number; y: number }) =>
     Math.min(...[0, 1].flatMap((i) => [0, 1].map((j) => ((t.x + i) * TILE - c.x) * sin + ((t.y + j) * TILE - c.y) * cos))) < 900;
   tiles = tiles.filter((t) => t.y >= 0 && t.y < n && (!tilt || ahead(t)));
+  const within = (r: number) => (t: { x: number; y: number }) =>
+    t.x * TILE < c.x + r && (t.x + 1) * TILE > c.x - r && t.y * TILE < c.y + r && (t.y + 1) * TILE > c.y - r;
+  const [centre, phone] = [within(200), within(750)];
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-[#8fc0c5]", className)}>
       <div className="absolute left-1/2 top-1/2 size-0" style={{ transform: tilt || turn ? `perspective(1400px) rotateX(${tilt}deg) rotateZ(${turn}deg)` : undefined }}>
@@ -70,9 +76,9 @@ export function Zemin({
             alt=""
             width={TILE}
             height={TILE}
-            loading="lazy"
+            loading={first && centre({ x, y }) ? "eager" : "lazy"}
             decoding="async"
-            className="absolute max-w-none"
+            className={cn("absolute max-w-none", first && !phone({ x, y }) && "max-lg:hidden")}
             style={{ left: x * TILE - c.x, top: y * TILE - c.y }}
           />
         ))}

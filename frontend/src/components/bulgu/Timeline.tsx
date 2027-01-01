@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { anomalyApi } from "@/lib/api";
 import { changeLabel } from "@/lib/domain";
 import { formatDay, formatScore } from "@/lib/format";
+import { useIdle } from "@/hooks/useIdle";
 import { cn } from "@/lib/cn";
 import type { AnomalyHistory } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -21,8 +22,9 @@ const POLL_MS = 5_000;
  * planda üretilir; ilk istek kuyruğa atar ve şerit hazır olana kadar kendini yeniler.
  */
 export function Timeline({ anomalyId, dense }: { anomalyId: string; dense: boolean }) {
+  const idle = useIdle();
   const { data, error, isLoading, mutate } = useSWR<AnomalyHistory>(
-    ["anomaly-history", anomalyId],
+    idle ? ["anomaly-history", anomalyId] : null,
     () => anomalyApi.getHistory(anomalyId),
     { refreshInterval: (d) => (d?.status === "pending" ? POLL_MS : 0), revalidateOnFocus: false }
   );

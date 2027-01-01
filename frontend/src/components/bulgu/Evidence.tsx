@@ -53,17 +53,30 @@ const leading = (detail: AnomalyDetail): Signal => {
 };
 
 /** Puan ve anlamı; istifin yanında her zaman durur. */
-export function ScoreBlock({ score, sentence, className }: { score: number; sentence?: string | null; className?: string }) {
+export function ScoreBlock({
+  score,
+  sentence,
+  className,
+  figure = true,
+}: {
+  score: number;
+  sentence?: string | null;
+  className?: string;
+  /** Sayı zaten görünüyorsa (telefonda sahnenin levhası) yalnız cetvel ve anlamı yazılır. */
+  figure?: boolean;
+}) {
   return (
     <div className={className}>
-      <p className="flex items-end gap-3">
-        <span className={cn("type-figure text-7xl", isUnusual(score) && "text-mark")}>{formatScore(score)}</span>
-        <span className="pb-1 text-sm leading-snug text-muted">
-          <span className="block font-semibold text-ink">{isUnusual(score) ? "Sıra dışı" : "Çizginin altında"}</span>
-          100 üzerinden
-        </span>
-      </p>
-      <ScoreRuler score={score} labels className="mt-5" />
+      {figure && (
+        <p className="mb-5 flex items-end gap-3">
+          <span className={cn("type-figure text-7xl", isUnusual(score) && "text-mark")}>{formatScore(score)}</span>
+          <span className="pb-1 text-sm leading-snug text-muted">
+            <span className="block font-semibold text-ink">{isUnusual(score) ? "Sıra dışı" : "Çizginin altında"}</span>
+            100 üzerinden
+          </span>
+        </p>
+      )}
+      <ScoreRuler score={score} labels />
       {sentence && <p className="mt-4 text-[0.9375rem]">{sentence}</p>}
       <p className="mt-2 text-sm text-muted">Yapraklar bu puan kadar açık durur. Puan, orada bir tesis bulunma olasılığı değildir.</p>
     </div>
@@ -134,8 +147,16 @@ export function Evidence({ detail, layout, onChanged }: { detail: AnomalyDetail;
       <Sahne
         layout="page"
         {...stage}
-        panel={(compact) =>
-          compact ? (
+        panel={(part) =>
+          part === "plate" ? (
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-surface px-4 py-3 shadow-float">
+              <h1 className="line-clamp-2 min-w-0 break-words font-display text-xl font-extrabold leading-[1.15] tracking-tight">{name}</h1>
+              <p className="shrink-0 text-right">
+                <span className={cn("type-figure block text-3xl leading-none", isUnusual(detail.confidence_score) && "text-mark")}>{formatScore(detail.confidence_score)}</span>
+                <span className="mt-1 block text-xs font-semibold">{isUnusual(detail.confidence_score) ? "Sıra dışı" : "Çizginin altında"}</span>
+              </p>
+            </div>
+          ) : part === "compact" ? (
             <div className="flex items-center gap-4 rounded-lg bg-surface px-5 py-3 shadow-float">
               <h1 className="max-w-[30rem] truncate font-display text-lg font-bold">{name}</h1>
               <span className={cn("type-figure text-2xl", isUnusual(detail.confidence_score) && "text-mark")}>{formatScore(detail.confidence_score)}</span>
@@ -144,9 +165,9 @@ export function Evidence({ detail, layout, onChanged }: { detail: AnomalyDetail;
           ) : (
             <div className="w-full lg:max-h-full lg:overflow-y-auto lg:rounded-xl lg:bg-surface lg:p-8 lg:shadow-float">
               {tags}
-              <h1 className="type-display mt-3 break-words !text-[clamp(1.9rem,1.5rem+1.2vw,2.6rem)]">{name}</h1>
+              {part === "full" && <h1 className="type-display mt-3 break-words !text-[clamp(1.9rem,1.5rem+1.2vw,2.6rem)]">{name}</h1>}
               <p className="mt-3 text-lg leading-snug">{findingSentence(detail)}</p>
-              <ScoreBlock score={detail.confidence_score} sentence={rank} className="mt-6" />
+              <ScoreBlock score={detail.confidence_score} sentence={rank} className="mt-6" figure={part === "full"} />
               <div className="mt-6 flex flex-wrap gap-2">
                 <a href={`#topluluk-${detail.id}`} className={buttonClass("primary")}>
                   Oy verin

@@ -98,7 +98,7 @@ function BasemapPicker() {
   );
 }
 
-/** Atıflar kullanım koşuludur: geniş ekranda satır, dar ekranda düğmenin arkasında. */
+/** Atıflar kullanım koşuludur: geniş ekranda sağlayıcı adları tek satırda durur, tamamı basınca açılır; dar ekranda düğmenin arkasındadır. */
 export function Credits() {
   const { basemapId } = useMapState();
   const raster = basemap(basemapId).attribution;
@@ -120,8 +120,16 @@ export function Credits() {
   );
   return (
     <>
-      <p className="pointer-events-auto hidden max-w-[46rem] rounded-sm bg-surface/90 px-3 py-1 text-xs text-ink lg:block">{body}</p>
-      <div id="atif" popover="auto" className="pop inset-x-3 bottom-24 p-5 text-sm lg:hidden">
+      <button
+        type="button"
+        popoverTarget="atif"
+        className="press pointer-events-auto hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface/90 px-3 text-xs text-ink hover:bg-surface lg:flex"
+      >
+        <Info className="size-4 shrink-0" aria-hidden />
+        © OpenStreetMap, OpenMapTiles, OpenFreeMap, AWS, Esri, MapTiler, IGN
+        <span className="sr-only">. Kaynakların tamamını aç</span>
+      </button>
+      <div id="atif" popover="auto" className="pop inset-x-3 bottom-24 p-5 text-sm lg:inset-x-auto lg:bottom-20 lg:right-[29rem] lg:w-[26rem]">
         <p className="type-heading mb-1">Harita kaynakları</p>
         <p>{body}</p>
       </div>

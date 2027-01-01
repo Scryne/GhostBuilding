@@ -17,6 +17,7 @@ import type { Map as MapLibre } from "maplibre-gl";
 import { Blend, Columns2, Layers, Pause, Play, Repeat2, RotateCcw, RotateCw, SplitSquareHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { resolveMediaUrl } from "@/lib/site";
+import { useIdle } from "@/hooks/useIdle";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { IconButton } from "@/components/ui/Button";
 import { Tile } from "@/components/istif/Tile";
@@ -25,6 +26,8 @@ import { TILT } from "@/components/istif/geometri";
 import { CAPTION, HOME_TURN, cameraDistance, mixPose, poseFor, project, type Box, type Pose, type View } from "./duzen";
 
 const ZeminHarita = dynamic(() => import("./ZeminHarita"), { ssr: false });
+
+export type PanelPart = "full" | "compact" | "plate" | "rest";
 
 export interface Frame {
   key: string;
@@ -47,6 +50,8 @@ const VIEWS: { id: View; label: string; hint: string; Icon: typeof Layers }[] = 
 const ZOOMS = [1, 2, 4] as const;
 const BASE = 512;
 const MOVE_MS = 640;
+/** Telefonda ad ve puan levhasının altı: üst sıra 76, levha en çok 92, ara 8 piksel. */
+const PLATE_BOTTOM = 176;
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
@@ -62,8 +67,11 @@ interface SahneProps {
   initialView?: View;
   leftLabel?: string;
   rightLabel?: string;
-  /** Sayfa sahnesinde istifin yanında duran levha; yan yana bakışta daralır. */
-  panel?: (compact: boolean) => ReactNode;
+  /**
+   * Sayfa sahnesinin levhası. Geniş ekranda istifin yanında durur (full), yan yana bakışta daralır
+   * (compact). Telefonda adı ve puanı sahnenin içinde (plate), gerisi sahnenin altındadır (rest).
+   */
+  panel?: (part: PanelPart) => ReactNode;
   credits?: string;
 }
 
@@ -85,7 +93,7 @@ function Single({ frames, panel }: SahneProps) {
           )}
           <p className="mt-4">Karşılaştırma için en az iki kaynağın karosu gerekir.</p>
         </div>
-        {panel?.(false)}
+        {panel?.("full")}
       </div>
     </div>
   );
@@ -156,7 +164,7 @@ function Stage({
     const narrow = size.width < 640;
     const box: Box = {
       ...size,
-      top: wide ? (flat ? 92 : 84) : layout === "page" ? 76 : flat ? 12 : 8,
+      top: wide ? (flat ? 92 : 84) : layout === "page" ? PLATE_BOTTOM : flat ? 12 : 8,
       right: wide ? (compact ? 24 : 468) : 12,
       bottom: wide ? 96 : flat ? 12 : 92,
       left: wide ? (flat ? 24 : 170) : 12,
@@ -297,7 +305,7 @@ function Stage({
   const chips = (
     <ul className={cn("flex gap-2", wide && "flex-col")} aria-label="Kaynaklar">
       {[...frames].reverse().map((f) => (
-        <li key={f.key} className="min-w-0">
+        <li key={f.key} className="shrink-0">
           <button
             type="button"
             aria-pressed={solo === f.key}
@@ -370,7 +378,7 @@ function Stage({
       ref={stage}
       className={cn(
         "relative overflow-hidden",
-        layout === "page" && "h-[34rem] lg:h-[max(40rem,min(100dvh,62rem))]",
+        layout === "page" && "h-[38rem] lg:h-[max(40rem,min(100dvh,62rem))]",
         layout === "dock" && "h-[25rem] rounded-t-lg",
         layout === "inline" && "h-[min(34rem,120vw)] rounded-t-lg",
         dark ? "on-dark bg-deep" : "bg-ground"
@@ -378,7 +386,7 @@ function Stage({
     >
       {place && (
         <>
-          <Zemin lat={place.lat} lng={place.lng} tilt={TILT} turn={HOME_TURN} reach={layout === "page" ? { x: 1400, y: 1400 } : { x: 700, y: 700 }} />
+          <Zemin lat={place.lat} lng={place.lng} tilt={TILT} turn={HOME_TURN} reach={layout === "page" ? { x: 1400, y: 1400 } : { x: 700, y: 700 }} first={layout === "page"} />
           {/* Telefonda zemin hazır kabartmadır: canlı harita yavaş cihazda bir saniyeye yakın iş demek. */}
           {layout === "page" && wide && idle && <ZeminHarita onMap={onMap} />}
         </>
@@ -517,9 +525,10 @@ function Stage({
       )}
       {wide && panel && (
         <div key={String(compact)} className={cn("kare-belir absolute z-10", compact ? "left-1/2 top-5 -translate-x-1/2" : "bottom-28 right-6 top-24 flex w-[26.5rem] items-center")}>
-          {panel(compact)}
+          {panel(compact ? "compact" : "full")}
         </div>
       )}
+      {!wide && layout === "page" && panel && <div className="absolute inset-x-3 top-[4.75rem] z-10">{panel("plate")}</div>}
       {wide && toolbar}
     </div>
   );
@@ -532,7 +541,7 @@ function Stage({
         {active.hint}
         {credits && <span className="block pt-1">{credits}</span>}
       </p>
-      {!wide && panel && <div className="px-5 pt-6">{panel(false)}</div>}
+      {!wide && panel && <div className="px-5 pt-6">{panel("rest")}</div>}
     </div>
   );
 }
@@ -703,22 +712,4 @@ function SourceSelect({ label, value, frames, onChange }: { label: string; value
       ))}
     </select>
   );
-}
-
-/** Sayfa yüklenip tarayıcı boşa çıkınca doğru olur: canlı harita zemini ilk boyamayla yarışmaz. */
-function useIdle(): boolean {
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = () => {
-      timer = setTimeout(() => setIdle(true), 400);
-    };
-    if (document.readyState === "complete") wait();
-    else window.addEventListener("load", wait, { once: true });
-    return () => {
-      window.removeEventListener("load", wait);
-      clearTimeout(timer);
-    };
-  }, []);
-  return idle;
 }

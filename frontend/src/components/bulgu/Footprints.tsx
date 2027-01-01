@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { anomalyApi } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import type { AnomalyMlFootprints } from "@/lib/types";
+import { useIdle } from "@/hooks/useIdle";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Section } from "./Section";
@@ -16,8 +17,9 @@ const percent = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFracti
  * kaynaklardan bağımsız dördüncü bir tanık. Örneklem küçük olduğu için puana katılmaz.
  */
 export function Footprints({ anomalyId }: { anomalyId: string }) {
+  const idle = useIdle();
   const { data, error, mutate } = useSWR<AnomalyMlFootprints>(
-    ["anomaly-ml-footprints", anomalyId],
+    idle ? ["anomaly-ml-footprints", anomalyId] : null,
     () => anomalyApi.getMlFootprints(anomalyId),
     { refreshInterval: (d) => (d?.status === "pending" ? POLL_MS : 0), revalidateOnFocus: false }
   );

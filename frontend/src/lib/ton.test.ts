@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffPercent, mostlyTone, toneShare, type Pixels } from "./ton";
+import { diffPercent, mostlyTone, toneShare, type Pixels, toneSentence } from "./ton";
 
 // 16x16 iki kare; beklenen değer OpenCV ile, motorun adımlarıyla üretildi
 // (absdiff, RGB2GRAY, GaussianBlur 5x5, eşik 30).
@@ -45,5 +45,23 @@ describe("renk tonunun payı", () => {
 
   it("hesap kaydı tutturamazsa susar", () => {
     expect(toneShare(rgba(A), rgba(B), OPENCV + 2)).toBeNull();
+  });
+});
+
+describe("ton cümlesi", () => {
+  const yuzde = (v: number) => `%${v.toFixed(1).replace(".", ",")}`;
+  it("üç kaynakta hangi çifti anlattığını söyler, sıfırı yüzdeyle yazmaz (Avord)", () => {
+    const text = toneSentence({ raw: 99.8, equalized: 0.01 }, "MapTiler", "IGN", 3, yuzde);
+    expect(text).toContain("Puanı belirleyen çift MapTiler ile IGN: piksellerin %99,8 kadarı farklı");
+    expect(text).toContain("farktan geriye bir şey kalmıyor");
+    expect(text).not.toContain("%0,0");
+  });
+  it("iki kaynakta tek çift vardır; kalan fark yazılır (Volkel)", () => {
+    const text = toneSentence({ raw: 92.1, equalized: 5.57 }, "Esri", "MapTiler", 2, yuzde);
+    expect(text).toMatch(/^Esri ile MapTiler: /);
+    expect(text).toContain("%5,6 fark kalıyor");
+  });
+  it("fark tonla kapanmıyorsa aynı görüntü demez", () => {
+    expect(toneSentence({ raw: 91.7, equalized: 88.7 }, "Esri", "MapTiler", 2, yuzde)).toContain("Renk dışında da görünür bir ayrılık var");
   });
 });

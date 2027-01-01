@@ -2,7 +2,7 @@
 // Tipli API istemcisi. Oturum kuralları src/lib/session.ts'tedir; burada yalnız istek katmanı var.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import {
   SessionEndedError,
   isExpired,
@@ -82,6 +82,14 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+// Aradaki bir vekil 200 ile HTML sayfası döndürebilir; gövde JSON değilse yanıt başarılı sayılmaz.
+api.interceptors.response.use((response) => {
+  if (typeof response.data === "string" && response.data.trim() !== "") {
+    throw new AxiosError("JSON olmayan yanıt", "ERR_BAD_RESPONSE", response.config, response.request, response);
+  }
+  return response;
+});
+
 api.interceptors.response.use(undefined, async (error: AxiosError<ApiError>) => {
   const request = error.config as RetriableRequest | undefined;
   const sentToken = Boolean(request?.headers?.Authorization);
@@ -137,33 +145,41 @@ function statusMessage(status: number): string {
 /** FastAPI'nin kendi İngilizce iletileri; kullanıcıya durum koduna göre Türkçesi söylenir. */
 const FRAMEWORK_MESSAGES = new Set(["Not Found", "Method Not Allowed", "Not authenticated", "Internal Server Error"]);
 
+/** 5xx'te kullanıcının ne yapacağını değiştiren bilinen nedenler. Gövdenin metni gösterilmez, yalnız kodu okunur. */
+const OUTAGES: Record<string, string> = {
+  scan_queue_unavailable: "Tarama kuyruğuna ulaşılamadı. Hakkınızdan düşülmedi, biraz sonra yeniden deneyin.",
+  email_disabled: "E-posta gönderimi bu sunucuda kapalı; bu işlem şu an yapılamıyor.",
+};
+
+const UNEXPECTED = "Sunucudan beklenmeyen bir yanıt geldi. Sayfayı yenileyip yeniden deneyin.";
+
+/** Arka ucun 4xx gövdesine kullanıcı için yazdığı ileti; tanınmayan gövdede null. */
+function writtenMessage(data: unknown): string | null {
+  if (typeof data !== "object" || data === null) return null;
+  const { message, detail } = data as { message?: unknown; detail?: unknown };
+  if (typeof message === "string") return message;
+  if (typeof detail === "string") return FRAMEWORK_MESSAGES.has(detail) ? null : detail;
+  // FastAPI doğrulama hatası (422): { detail: [{ loc: ["body", "email"], msg, type }] }
+  if (Array.isArray(detail)) return detail.length > 0 ? validationMessage(detail as ValidationIssue[]) : null;
+  if (typeof detail !== "object" || detail === null) return null;
+  const inner = detail as { message?: unknown; messages?: unknown };
+  if (typeof inner.message === "string") return inner.message;
+  // Şifre kuralı ihlali: { detail: { messages: [...] } }
+  return Array.isArray(inner.messages) && inner.messages.length > 0 ? inner.messages.map(String).join(" ") : null;
+}
+
+/**
+ * Kullanıcıya gösterilecek cümle. Sunucunun metni yalnız 4xx'te ve bizim yazdığımız biçimdeyse
+ * geçer; 5xx, ağ kopması ve beklenmeyen yanıtta ne olduğunu ve ne yapılacağını biz söyleriz.
+ */
 export function getApiError(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    // 5xx gövdesi kullanıcıya yazılmış bir ileti taşıyorsa (ör. kuyruk kapalı) o gösterilir.
-    const data = error.response?.data;
-    if (data) {
-            if (typeof data.message === "string") return data.message;
-      if (typeof data.detail === "string") return FRAMEWORK_MESSAGES.has(data.detail) ? statusMessage(error.response!.status) : data.detail;
-      if (typeof data.detail === "object" && data.detail?.message) {
-        return data.detail.message;
-      }
-      // Şifre kuralı ihlali: { detail: { messages: [...] } }
-      const messages = (data.detail as { messages?: unknown } | undefined)?.messages;
-      if (Array.isArray(messages) && messages.length > 0) {
-        return messages.map(String).join(" ");
-      }
-      // FastAPI doğrulama hatası (422): { detail: [{ loc: ["body", "email"], msg, type }] }
-      if (Array.isArray(data.detail) && data.detail.length > 0) {
-        return validationMessage(data.detail as ValidationIssue[]);
-      }
-    }
-    if (!error.response) {
-      return "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.";
-    }
-    return statusMessage(error.response.status);
-  }
-  if (error instanceof Error) return error.message;
-  return "Bilinmeyen bir hata oluştu.";
+  if (error instanceof SessionEndedError) return error.message;
+  if (!axios.isAxiosError(error)) return UNEXPECTED;
+  if (!error.response) return "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.";
+  const { status, data } = error.response;
+  if (status >= 500) return OUTAGES[getApiErrorCode(error) ?? ""] ?? statusMessage(status);
+  if (status < 400) return UNEXPECTED;
+  return writtenMessage(data) ?? statusMessage(status);
 }
 
 /** Backend'in makine-okunur hata kodu (`detail.error` ya da kök `error`), yoksa null. */
