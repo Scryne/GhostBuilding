@@ -167,8 +167,8 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 | | |
 |---|---|
-| ![Avord bulgusu: üç kaynağın karoları ve puan cetveli](docs/screenshots/bulgu-avord.webp) | ![Volkel: harita ve perde karşılaştırması](docs/screenshots/karsilastir-volkel.webp) |
-| Bulgu sayfası: üç kaynağın aynı karosu yan yana, puan sıradan yerlere göre | Harita ve kanıt birlikte; iki kaynak perdeyle karşılaştırılıyor |
+| ![Avord bulgusu: üç kaynağın üst üste karoları, puan ve sıradan yerlerle kıyas şeridi](docs/screenshots/bulgu-avord.webp) | ![Volkel: Esri ve MapTiler karoları perdeyle karşılaştırılıyor](docs/screenshots/karsilastir-volkel.webp) |
+| Bulgu sayfası: üç kaynağın aynı karosu üst üste, yaprakların arası puan kadar; altında sıradan yerlerle kıyas | Perde: aynı karonun solu Esri, sağı MapTiler |
 | ![Keşfet](docs/screenshots/kesfet.webp) | |
 | Keşfet: süzgeçler adreste yaşar, liste paylaşılabilir | |
 
