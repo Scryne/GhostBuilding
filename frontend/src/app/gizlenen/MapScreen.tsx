@@ -21,7 +21,7 @@ import { REFERENCE_PLACES, placeScore, placeTiles } from "@/lib/yerler";
 const MapCanvas = dynamic(() => import("@/components/harita/MapCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="absolute inset-0 flex items-center justify-center bg-[#8fc0c5] lg:pr-[29rem]">
+    <div className="absolute inset-0 flex items-center justify-center bg-night lg:pr-[29rem]">
       <Loading label="Harita yükleniyor" className="rounded-lg bg-surface px-5 py-3 shadow-float" />
     </div>
   ),
@@ -54,7 +54,7 @@ function Workspace() {
             <MapCanvas />
           </div>
           <Reticle />
-          <div className="pointer-events-none absolute inset-x-3 top-20 flex flex-col items-center gap-2 lg:right-[29rem] lg:top-24">
+          <div className="pointer-events-none absolute inset-x-3 top-[8.75rem] flex md:top-20 flex-col items-center gap-2 lg:right-[29rem] lg:top-24">
             {scanTaskId && <ScanProgress key={scanTaskId} taskId={scanTaskId} />}
             <LimitNote />
           </div>
@@ -88,13 +88,13 @@ function FilterButton() {
         <SlidersHorizontal className="size-5" aria-hidden />
         <span className="max-sm:sr-only">Süz</span>
         {active > 0 && (
-          <span className="nums flex size-6 items-center justify-center rounded-full bg-ink text-xs text-white">
+          <span className="nums flex size-6 items-center justify-center rounded-full bg-ink text-xs text-ground">
             {active}
             <span className="sr-only"> etkin süzgeç</span>
           </span>
         )}
       </button>
-      <div id="suzgec" popover="auto" className="pop inset-x-3 top-20 space-y-6 p-6 sm:left-auto sm:w-96 lg:right-5 lg:top-24">
+      <div id="suzgec" popover="auto" className="pop inset-x-3 top-[8.75rem] space-y-6 md:top-20 p-6 sm:left-auto sm:w-96 lg:right-5 lg:top-24">
         <CategoryFilter selected={categories} onToggle={toggleCategory} stats={stats} />
         <ScoreFilter id="harita-puan" value={minScore} onChange={setMinScore} />
         <div>
@@ -118,7 +118,7 @@ function LimitNote() {
   const { data } = useMapAnomalies(state.bounds, state);
   if (!data || data.pagination.total <= data.data.length) return null;
   return (
-    <p role="status" className="pointer-events-auto rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-float">
+    <p role="status" className="pointer-events-auto rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-ground shadow-float">
       Bu görünümde {formatCount(data.pagination.total)} bulgu var; en yüksek puanlı {data.data.length} tanesi çizildi. Hepsi için
       yakınlaştırın.
     </p>

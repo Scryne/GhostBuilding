@@ -1,24 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
+import { Rethink_Sans } from "next/font/google";
 import { UrlSync } from "@/components/shell/UrlSync";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SITE_URL, safeJsonLd } from "@/lib/site";
 import "./globals.css";
 
-const display = Red_Hat_Display({ subsets: ["latin", "latin-ext"], variable: "--font-display", display: "swap" });
-const text = Red_Hat_Text({ subsets: ["latin", "latin-ext"], variable: "--font-text", display: "swap" });
+const text = Rethink_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-text", display: "swap" });
 
-const TITLE = "GhostBuilding: uydu görüntüsü farkları";
+const TITLE = "GhostBuilding: gizemli yerler haritası";
 const DESCRIPTION =
-  "Aynı konumun farklı uydu kaynaklarındaki görüntülerini karşılaştırır; bulanıklaştırmayı ve " +
-  "sıra dışı farkları, sıradan konumlara göre kalibre edilmiş puanla işaretler.";
+  "Perili yerler, UFO olayları, kayıplar, hayalet adalar ve eski taşlar tek haritada. Uydudan bakın; " +
+  "anlatılanı ve bilineni kaynağıyla okuyun.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: TITLE, template: "%s · GhostBuilding" },
   description: DESCRIPTION,
-  keywords: ["OSINT", "uydu görüntüsü", "harita sansürü", "görüntü karşılaştırma", "Esri", "IGN"],
+  keywords: ["gizemli yerler", "perili yerler", "UFO", "hayalet ada", "uydu görüntüsü", "harita sansürü", "OSINT"],
   openGraph: {
     type: "website",
     locale: "tr_TR",
@@ -32,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#DCEBE7",
+  themeColor: "#12171A",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -43,14 +42,14 @@ const websiteSchema = {
   "@type": "WebApplication",
   name: "GhostBuilding",
   url: SITE_URL,
-  applicationCategory: "Geospatial analysis",
+  applicationCategory: "ReferenceApplication",
   inLanguage: "tr",
   description: DESCRIPTION,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className={`${display.variable} ${text.variable}`}>
+    <html lang="tr" className={text.variable}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteSchema) }} />
         {children}

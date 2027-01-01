@@ -182,7 +182,7 @@ function Votes({ userId }: { userId: string }) {
                     {formatRelativeTime(v.created_at)}
                   </span>
                 </span>
-                <span className="type-label shrink-0 rounded-full bg-ink px-3 py-1 text-white">{VOTES[v.vote].label}</span>
+                <span className="type-label shrink-0 rounded-full bg-ink px-3 py-1 text-ground">{VOTES[v.vote].label}</span>
               </Link>
             </li>
           ))}

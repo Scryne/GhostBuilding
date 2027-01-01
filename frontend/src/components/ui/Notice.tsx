@@ -26,7 +26,7 @@ export function Notice({
       role={tone === "error" ? "alert" : "status"}
       className={cn(
         "flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md px-4 py-3 text-sm",
-        tone === "error" ? "bg-[#FBE6DF] text-error" : "bg-tint text-ink",
+        tone === "error" ? "bg-[#3A1F1A] text-error" : "bg-tint text-ink",
         className
       )}
     >

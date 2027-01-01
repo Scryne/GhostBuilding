@@ -6,12 +6,9 @@ import type { ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LogoMark } from "@/components/ui/Mark";
+import { NAV, isActive } from "./gezinme";
 import { cn } from "@/lib/cn";
 
-const NAV = [
-  { href: "/", label: "Harita" },
-  { href: "/explore", label: "Bulgular" },
-];
 const PILL = "pointer-events-auto rounded-lg bg-surface shadow-float";
 const ITEM = "press flex items-center gap-2 whitespace-nowrap text-[0.9375rem] font-semibold hover:bg-tint";
 const SOLO = "min-h-[3.25rem] rounded-lg px-4 max-[359px]:px-2.5";
@@ -27,20 +24,20 @@ export function SiteHeader({ search, actions }: { search?: ReactNode; actions?: 
     <header className="pointer-events-none absolute inset-x-0 top-0 z-sticky p-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:p-5">
       <a
         href="#icerik"
-        className="type-label pointer-events-auto absolute left-3 top-3 z-popover -translate-y-24 rounded-md bg-ink px-4 py-3 text-white focus:translate-y-0"
+        className="type-label pointer-events-auto absolute left-3 top-3 z-popover -translate-y-24 rounded-md bg-ink px-4 py-3 text-ground focus:translate-y-0"
       >
         İçeriğe geç
       </a>
-      <div className="flex items-start gap-2 lg:gap-3">
-        <Link href="/" className={cn(PILL, "press flex min-h-[3.25rem] shrink-0 items-center gap-2.5 px-3 hover:bg-tint sm:pr-5")} aria-label="GhostBuilding ana sayfa">
+      <div className="flex flex-wrap items-start gap-2 md:flex-nowrap lg:gap-3">
+        <Link href="/" className={cn(PILL, "press flex min-h-[3.25rem] shrink-0 items-center gap-2.5 px-3 hover:bg-tint sm:pr-5", !onMap && "max-sm:pr-4")} aria-label="GhostBuilding ana sayfa">
           <LogoMark />
-          <span className={cn("hidden font-display text-lg font-extrabold tracking-tight", onMap ? "xl:inline" : "sm:inline")}>GhostBuilding</span>
+          <span className={cn("hidden font-display text-lg font-extrabold tracking-tight", onMap ? "xl:inline" : "inline")}>GhostBuilding</span>
         </Link>
-        <nav aria-label="Ana gezinme" className={cn(PILL, "shrink-0 p-1", onMap ? "hidden md:flex" : "flex")}>
+        <nav aria-label="Ana gezinme" className={cn(PILL, "order-last flex w-full p-1 sm:w-auto sm:shrink-0 md:order-none", !onMap && "sm:order-none")}>
           {NAV.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active = isActive(item.href, pathname);
             return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(ITEM, "min-h-11 rounded-md px-3.5 max-[359px]:px-2", active && "bg-ink text-white hover:bg-deep")}>
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(ITEM, "min-h-11 rounded-md px-3.5 max-sm:flex-1 max-sm:justify-center max-sm:px-2", active && "bg-ink text-ground hover:bg-deep")}>
                 {item.label}
               </Link>
             );

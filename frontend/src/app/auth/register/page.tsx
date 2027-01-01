@@ -3,7 +3,7 @@ import RegisterForm from "./RegisterForm";
 
 export const metadata: Metadata = {
   title: "Kayıt",
-  description: "Tarama başlatmak ve bulgulara oy vermek için hesap açın.",
+  description: "Gizemlere ve bulgulara oy vermek, tarama başlatmak için hesap açın.",
 };
 
 export default function Page() {

@@ -110,7 +110,7 @@ export function KiyasSeridi({
               className={cn(
                 "press relative flex min-h-11 cursor-pointer items-center rounded-sm px-4 text-sm font-semibold",
                 "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-sea",
-                s === signal ? "bg-ink text-white" : "hover:bg-tint"
+                s === signal ? "bg-ink text-ground" : "hover:bg-tint"
               )}
             >
               <input type="radio" name={`${id}-olcu`} checked={s === signal} onChange={() => setSignal(s)} className="absolute inset-0 cursor-pointer opacity-0" />
@@ -142,7 +142,7 @@ export function KiyasSeridi({
                 <span
                   key={p.name}
                   title={`${p.name}: ${show(signal, p[signal])}`}
-                  className={cn("tile-image absolute rounded-leaf shadow-[0_0_0_1.5px_#fff]", p[signal] > limits.p99 && "z-10 shadow-[0_0_0_3px_#0B3440]")}
+                  className={cn("tile-image absolute rounded-leaf shadow-[0_0_0_1.5px_#fff]", p[signal] > limits.p99 && "z-10 shadow-[0_0_0_3px_#FFB547]")}
                   style={{
                     width: dot,
                     height: dot,

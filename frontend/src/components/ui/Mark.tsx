@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={cn("size-8 shrink-0", className)} aria-hidden>
-      <path d="m16 16.5 13 6.200L16 29 3 22.700z" fill="#0F6F83" />
-      <path d="m16 9.8 13 6.2-13 6.300L3 16z" fill="#E9B54A" />
+      <path d="m16 16.5 13 6.200L16 29 3 22.700z" fill="#8A9798" />
+      <path d="m16 9.8 13 6.2-13 6.300L3 16z" fill="#FFB547" />
       <path d="m16 3 13 6.2-13 6.300L3 9.200z" fill="#F0532C" />
     </svg>
   );
@@ -18,8 +18,8 @@ export function Loading({ label = "Yükleniyor", className }: { label?: string; 
   return (
     <div role="status" className={cn("flex items-center gap-3 text-sm font-medium", className)}>
       <svg viewBox="0 0 24 24" className="size-7 shrink-0 overflow-visible" aria-hidden>
-        {leaf("#0F6F83", 9, "4px")}
-        {leaf("#E9B54A", 7.5, "0px")}
+        {leaf("#8A9798", 9, "4px")}
+        {leaf("#FFB547", 7.5, "0px")}
         {leaf("#F0532C", 6, "-4px")}
       </svg>
       {label}

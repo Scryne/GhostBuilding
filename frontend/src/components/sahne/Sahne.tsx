@@ -83,11 +83,11 @@ export function Sahne(props: SahneProps) {
 
 function Single({ frames, panel }: SahneProps) {
   return (
-    <div className="bg-deep px-5 pb-10 pt-28 text-white">
+    <div className="bg-night px-5 pb-10 pt-40 sm:pt-28 text-white">
       <div className="mx-auto grid max-w-page gap-8 lg:grid-cols-[1fr_26rem]">
         <div>
           {frames[0] && (
-            <div className="relative aspect-square max-w-md overflow-hidden rounded-leaf bg-ink">
+            <div className="relative aspect-square max-w-md overflow-hidden rounded-leaf bg-surface">
               <Tile src={frames[0].src} alt={frames[0].alt} sizes="448px" />
             </div>
           )}
@@ -313,13 +313,13 @@ function Stage({
             onClick={() => move(() => setSolo((s) => (s === f.key ? null : f.key)))}
             className={cn(
               "press flex min-h-11 w-full items-center gap-2 rounded-full bg-surface p-1.5 pr-4 text-left shadow-float hover:bg-tint",
-              solo === f.key && "bg-ink text-white hover:bg-deep"
+              solo === f.key && "bg-ink text-ground hover:bg-deep"
             )}
           >
             <Loupe src={f.src} at={at} className={wide ? "size-16" : "size-10"} />
             <span className="min-w-0">
               <span className="block text-sm font-semibold leading-tight">{f.short}</span>
-              {f.flag && wide && <span className={cn("block text-xs", solo === f.key ? "text-white/80" : "text-muted")}>{f.flag}</span>}
+              {f.flag && wide && <span className={cn("block text-xs", solo === f.key ? "text-ground/75" : "text-muted")}>{f.flag}</span>}
             </span>
           </button>
         </li>
@@ -381,7 +381,7 @@ function Stage({
         layout === "page" && "h-[38rem] lg:h-[max(40rem,min(100dvh,62rem))]",
         layout === "dock" && "h-[25rem] rounded-t-lg",
         layout === "inline" && "h-[min(34rem,120vw)] rounded-t-lg",
-        dark ? "on-dark bg-deep" : "bg-ground"
+        dark ? "on-dark bg-night" : "bg-ground"
       )}
     >
       {place && (
@@ -391,7 +391,7 @@ function Stage({
           {layout === "page" && wide && idle && <ZeminHarita onMap={onMap} />}
         </>
       )}
-      <div ref={dim} aria-hidden className="absolute inset-0 bg-deep" style={{ opacity: initialView === "istif" ? 0 : 1 }} />
+      <div ref={dim} aria-hidden className="absolute inset-0 bg-night" style={{ opacity: initialView === "istif" ? 0 : 1 }} />
 
       <div
         role="group"
@@ -440,7 +440,7 @@ function Stage({
                 />
                 {focus && (view === "istif" || view === "yan") && (
                   <span
-                    className="absolute -ml-3.5 -mt-3.5 size-7 rounded-full border-[3px] border-white shadow-[0_0_0_2px_#0B3440,inset_0_0_0_2px_#0B3440]"
+                    className="absolute -ml-3.5 -mt-3.5 size-7 rounded-full border-[3px] border-white shadow-[0_0_0_2px_#FFB547,inset_0_0_0_2px_#FFB547]"
                     style={{ left: `${focus.x}%`, top: `${focus.y}%`, transform: "scale(var(--ters))" }}
                   />
                 )}
@@ -528,7 +528,7 @@ function Stage({
           {panel(compact ? "compact" : "full")}
         </div>
       )}
-      {!wide && layout === "page" && panel && <div className="absolute inset-x-3 top-[4.75rem] z-10">{panel("plate")}</div>}
+      {!wide && layout === "page" && panel && <div className="absolute inset-x-3 top-[8.75rem] sm:top-[4.75rem] z-10">{panel("plate")}</div>}
       {wide && toolbar}
     </div>
   );
@@ -553,7 +553,7 @@ type Rect = { x: number; y: number; s: number };
 function Tag({ rect, side = "left", children }: { rect: Rect; side?: "left" | "right"; children: ReactNode }) {
   return (
     <span
-      className={cn("absolute rounded-full bg-deep px-3 py-1 text-sm font-semibold text-white", side === "right" && "-translate-x-full")}
+      className={cn("absolute rounded-full bg-night px-3 py-1 text-sm font-semibold text-white", side === "right" && "-translate-x-full")}
       style={{ left: side === "left" ? rect.x + 12 : rect.x + rect.s - 12, top: rect.y + 12 }}
     >
       {children}
@@ -628,7 +628,7 @@ function Curtain({
         {right.short}
       </Tag>
       <span className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-white" style={{ left: `${split}%` }}>
-        <span className="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-pill">
+        <span className="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ground shadow-pill">
           <SplitSquareHorizontal className="size-5" aria-hidden />
         </span>
       </span>
@@ -677,7 +677,7 @@ function Choices<T extends string | number>({
               "press relative flex min-h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold",
               stacked ? "flex-col gap-1 px-1 py-2 text-xs" : "gap-2 px-3 text-sm xl:px-4",
               "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sea",
-              o.value === value ? "bg-ink text-white" : "hover:bg-tint"
+              o.value === value ? "bg-ink text-ground" : "hover:bg-tint"
             )}
           >
             <input

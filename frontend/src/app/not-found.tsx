@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Sayfa bulunamadı" };
 export default function NotFound() {
   return (
     <ZeminSayfa>
-      <Levha title="Burada kayıt yok" description="Bağlantı eksik kopyalanmış ya da bulgu kaldırılmış olabilir.">
+      <Levha title="Burada kayıt yok" description="Bağlantı eksik kopyalanmış ya da kayıt kaldırılmış olabilir.">
         <div className="flex flex-wrap gap-3">
           <Link href="/" className={buttonClass("primary")}>
             Haritayı aç

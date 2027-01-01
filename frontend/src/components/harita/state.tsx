@@ -90,7 +90,7 @@ export function MapStateProvider({ children }: { children: ReactNode }) {
     return {
       selectedId: q.get("a"),
       placeId: q.get("a") ? null : q.get("r"),
-      basemapId: isBasemap(base) ? base : ("light" as BasemapId),
+      basemapId: isBasemap(base) ? base : ("dark" as BasemapId),
       showQuiet: q.get("referans") !== "0",
     };
   }, [search]);
@@ -112,7 +112,7 @@ export function MapStateProvider({ children }: { children: ReactNode }) {
   );
   const setMinScore = useCallback((v: number) => write((s) => withMapFilters(s, { categories, minScore: v }), "replace"), [write, categories]);
   const setShowQuiet = useCallback((show: boolean) => write((s) => withParam(s, "referans", show ? null : "0"), "replace"), [write]);
-  const setBasemapId = useCallback((id: BasemapId) => write((s) => withParam(s, "altlik", id === "light" ? null : id), "replace"), [write]);
+  const setBasemapId = useCallback((id: BasemapId) => write((s) => withParam(s, "altlik", id === "dark" ? null : id), "replace"), [write]);
   const resetFilters = useCallback(
     () => write((s) => ["kategori", "puan", "referans"].reduce((x, k) => withParam(x, k, null), s), "replace"),
     [write]

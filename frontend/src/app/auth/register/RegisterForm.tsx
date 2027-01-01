@@ -58,7 +58,7 @@ export default function RegisterForm() {
   return (
     <AuthCard
       title="Hesap açın"
-      description="Haritayı ve bulguları görmek için hesap gerekmez; tarama ve oy için gerekir."
+      description="Haritaları ve dosyaları görmek için hesap gerekmez; tarama ve oy için gerekir."
       footer={
         <p>
           Hesabınız var mı?{" "}

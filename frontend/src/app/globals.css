@@ -6,7 +6,7 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    color-scheme: light;
+    color-scheme: dark;
   }
   body {
     @apply bg-ground font-sans text-base text-ink antialiased;
@@ -20,10 +20,10 @@
     text-wrap: pretty;
   }
   ::selection {
-    @apply bg-ink text-white;
+    @apply bg-sea text-ground;
   }
   :focus-visible {
-    outline: 3px solid theme("colors.sea");
+    outline: 2px solid theme("colors.sea");
     outline-offset: 2px;
   }
   .on-dark :focus-visible,
@@ -124,13 +124,13 @@
   /* İstif: yapraklar aynı eğimde, aralık puan kadar. */
   .leaf {
     @apply absolute rounded-leaf bg-tint;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.75);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55);
     transition: transform 420ms theme("transitionTimingFunction.out");
   }
   .leaf-base {
     box-shadow:
       0 0 0 1px rgb(255 255 255 / 0.75),
-      -8px 10px 12px rgb(8 40 50 / 0.38);
+      -8px 10px 12px rgb(0 0 0 / 0.55);
   }
 
   .range {
@@ -169,7 +169,7 @@
     @apply m-0 max-h-none max-w-none bg-surface p-0 text-ink;
   }
   .sheet::backdrop {
-    background: rgb(10 63 78 / 0.5);
+    background: rgb(0 0 0 / 0.66);
   }
   .sheet[open] {
     animation: yuksel 260ms theme("transitionTimingFunction.drawer");
@@ -240,6 +240,133 @@
   font-size: 22px;
 }
 
+/* Gizem haritası: fotoğraflı işaretler, dosya paneli ve harita denetimleri. */
+.dosya {
+  animation: gel 280ms theme("transitionTimingFunction.out");
+}
+@keyframes gel {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+.isaret {
+  width: 58px;
+  height: 58px;
+  border: 3px solid var(--renk);
+  border-radius: 50%;
+  background: theme("colors.tint");
+  cursor: pointer;
+}
+.isaret img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.isaret span {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 3px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000,
+    0 1px 10px #000;
+}
+@media (hover: hover) {
+  .isaret:hover {
+    z-index: 5;
+    border-color: #fff;
+  }
+}
+/* Yakından bakarken fotoğraf uydu görüntüsünün üstünü örtmesin: yalnız ad ve ince bir gösterge. */
+.isaret.secili {
+  border-color: transparent;
+  background: none;
+  pointer-events: none;
+}
+.isaret.secili img {
+  display: none;
+}
+.isaret.secili span {
+  top: -20px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: theme("colors.sea");
+  color: theme("colors.ground");
+  text-shadow: none;
+}
+.isaret.secili::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: 2px;
+  height: 17px;
+  background: theme("colors.sea");
+}
+@media (max-width: 1023px) {
+  .isaret {
+    width: 44px;
+    height: 44px;
+  }
+  .isaret span {
+    font-size: 13px;
+  }
+  .gizem-harita .maplibregl-ctrl-bottom-left {
+    display: none;
+  }
+}
+.ipucu .maplibregl-popup-content {
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: theme("colors.surface");
+  color: theme("colors.ink");
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.ipucu .maplibregl-popup-tip {
+  display: none;
+}
+.maplibregl-map .maplibregl-ctrl-group {
+  border-radius: theme("borderRadius.sm");
+  background: theme("colors.surface");
+  box-shadow: none;
+}
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: theme("colors.rule");
+}
+.maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.maplibregl-map .maplibregl-ctrl-attrib {
+  background: rgb(18 23 26 / 0.8);
+  color: theme("colors.ink");
+  font: 12px/1.5 system-ui, sans-serif;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: theme("colors.ink");
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgb(18 23 26 / 0.86);
+  color: theme("colors.ink");
+}
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -248,4 +375,17 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Kaydırıcıda odak bütün kutuyu değil tutamacı çevreler. */
+.range:focus-visible {
+  outline: none;
+}
+.range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid theme("colors.ink");
+  outline-offset: 2px;
+}
+.range:focus-visible::-moz-range-thumb {
+  outline: 2px solid theme("colors.ink");
+  outline-offset: 2px;
 }

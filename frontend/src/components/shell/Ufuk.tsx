@@ -28,7 +28,7 @@ export function Ufuk({
           );
         })}
       </Zemin>
-      <div className="mx-auto max-w-page px-4 pb-8 pt-24 lg:px-10 lg:pb-12 lg:pt-32">{children}</div>
+      <div className="mx-auto max-w-page px-4 pb-8 pt-40 sm:pt-24 lg:px-10 lg:pb-12 lg:pt-32">{children}</div>
     </div>
   );
 }

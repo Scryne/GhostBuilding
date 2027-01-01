@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.services import email_service
 from app.db.session import engine
-from app.routers import map_routes, anomalies, auth, verifications
+from app.routers import map_routes, anomalies, auth, places, verifications
 from app.routers import health as health_router
 
 # Structured logging (replaces stdlib logging)
@@ -106,6 +106,7 @@ app = FastAPI(
         {"name": "maps", "description": "Map intel operations and OSINT analytics."},
         {"name": "anomalies", "description": "Anomaly detection, scanning, comparison and statistics."},
         {"name": "verifications", "description": "Community verification voting and trust scoring."},
+        {"name": "places", "description": "Community opinion on mysterious places."},
     ]
 )
 
@@ -152,6 +153,7 @@ api_v1_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_v1_router.include_router(map_routes.router, prefix="/maps", tags=["maps"])
 api_v1_router.include_router(anomalies.router, prefix="/anomalies", tags=["anomalies"])
 api_v1_router.include_router(verifications.router, prefix="/anomalies", tags=["verifications"])
+api_v1_router.include_router(places.router, prefix="/places", tags=["places"])
 
 # Finalize the inclusion into the main app object
 app.include_router(api_v1_router)

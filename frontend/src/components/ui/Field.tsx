@@ -14,7 +14,7 @@ interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
 
 export const controlClass = (invalid: boolean) =>
   cn(
-    "min-h-12 w-full rounded-md border-2 bg-white px-3.5 text-base text-ink transition-colors placeholder:text-muted",
+    "min-h-12 w-full rounded-md border-2 bg-tint px-3.5 text-base text-ink transition-colors placeholder:text-muted",
     invalid ? "border-error" : "border-muted/55 hover:border-sea"
   );
 

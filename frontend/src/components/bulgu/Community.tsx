@@ -106,8 +106,8 @@ function Distribution({ summary }: { summary: VerificationSummary }) {
   };
   const fill: Record<VerificationVote, string> = {
     [VerificationVote.CONFIRM]: "bg-sea",
-    [VerificationVote.DENY]: "bg-sand",
-    [VerificationVote.UNCERTAIN]: "hatch bg-white",
+    [VerificationVote.DENY]: "bg-mark-bright",
+    [VerificationVote.UNCERTAIN]: "hatch bg-tint",
   };
   return (
     <div>
@@ -177,7 +177,7 @@ function VoteForm({
               className={cn(
                 "relative press flex min-h-[4.5rem] cursor-pointer flex-col justify-center rounded-md px-3 py-2.5",
                 "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sea",
-                vote === v ? "bg-ink text-white" : "bg-tint hover:bg-rule"
+                vote === v ? "bg-ink text-ground" : "bg-tint hover:bg-rule"
               )}
             >
               <input
@@ -188,7 +188,7 @@ function VoteForm({
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
               <span className="type-label">{VOTES[v].action}</span>
-              <span className={cn("text-xs", vote === v ? "text-white/80" : "text-muted")}>{VOTES[v].meaning}</span>
+              <span className={cn("text-xs", vote === v ? "text-ground/75" : "text-muted")}>{VOTES[v].meaning}</span>
             </label>
           ))}
         </div>

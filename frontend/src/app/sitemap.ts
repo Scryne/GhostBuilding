@@ -1,10 +1,14 @@
 import type { MetadataRoute } from "next";
+import { ALL_PLACES } from "@/lib/gizem-sunucu";
 import { SERVER_API_URL, SITE_URL } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
+    { url: `${SITE_URL}/gizlenen`, lastModified: new Date(), changeFrequency: "daily", priority: 0.7 },
     { url: `${SITE_URL}/explore`, lastModified: new Date(), changeFrequency: "hourly", priority: 0.8 },
+    // Yalnız dosyası yazılmış yerler; ötekiler açılır ama dizine girmez.
+    ...ALL_PLACES.filter((p) => p.baslik).map((p) => ({ url: `${SITE_URL}/yer/${p.id}`, changeFrequency: "monthly" as const, priority: 0.6 })),
   ];
 
   // Yalnız topluluk tarafından doğrulanmış bulgular dizine girer (detay sayfası da aynı kuralı uygular).

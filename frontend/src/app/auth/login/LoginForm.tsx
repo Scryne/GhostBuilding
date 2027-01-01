@@ -45,7 +45,7 @@ export default function LoginForm() {
   return (
     <AuthCard
       title="Giriş yapın"
-      description="Tarama başlatmak ve bulgulara oy vermek için."
+      description="Gizemlere ve bulgulara oy vermek, tarama başlatmak için."
       footer={
         <p>
           Hesabınız yok mu?{" "}

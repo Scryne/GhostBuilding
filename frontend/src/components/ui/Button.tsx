@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 type Variant = "primary" | "secondary" | "quiet" | "float";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-deep",
+  primary: "bg-ink text-ground hover:bg-deep",
   secondary: "bg-tint text-ink hover:bg-rule",
   quiet: "text-ink hover:bg-tint",
   /** Haritanın üstünde yüzen düğme. */

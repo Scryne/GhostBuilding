@@ -39,6 +39,8 @@ import type {
   ForgotPasswordRequest,
   ResetPasswordRequest,
   PlaceResult,
+  PlaceVoteSummary,
+  PlaceVoteValue,
 } from "./types";
 
 const api = axios.create({
@@ -338,6 +340,17 @@ export const placesApi = {
   /** GET /maps/search — Yer adı araması (Nominatim; sunucuda önbelleklenir ve sıraya alınır) */
   search: (q: string) =>
     api.get<PlaceResult[]>("/maps/search", { params: { q, limit: 5 } }).then((r) => r.data),
+};
+
+export const placeVotesApi = {
+  /** GET /places/:id/votes — Gizemli yerin oy sayıları (girişliyse kendi oyu da) */
+  get: (id: string) => api.get<PlaceVoteSummary>(`/places/${id}/votes`).then((r) => r.data),
+
+  /** PUT /places/:id/vote — Oy ver ya da değiştir */
+  put: (id: string, vote: PlaceVoteValue) => api.put<PlaceVoteSummary>(`/places/${id}/vote`, { vote }).then((r) => r.data),
+
+  /** DELETE /places/:id/vote — Oyu geri al */
+  remove: (id: string) => api.delete<PlaceVoteSummary>(`/places/${id}/vote`).then((r) => r.data),
 };
 
 export default api;

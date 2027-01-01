@@ -26,7 +26,11 @@ const MAP_HOSTS = [
   "https://api.maptiler.com",
   "https://data.geopf.fr",
   "https://tile.openstreetmap.org",
+  // Gizem haritası: geçmiş yılların görüntüsü ve yükselti.
+  "https://wayback.maptiles.arcgis.com",
+  "https://s3.amazonaws.com",
 ];
+const PHOTO_HOSTS = ["https://upload.wikimedia.org", "https://commons.wikimedia.org"];
 
 const CSP = [
   "default-src 'self'",
@@ -34,8 +38,8 @@ const CSP = [
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
-  `img-src 'self' data: blob: ${API_ORIGIN} ${MAP_HOSTS.join(" ")}`,
-  `connect-src 'self' ${API_ORIGIN} ${MAP_HOSTS.join(" ")} https://*.sentry.io`,
+  `img-src 'self' data: blob: ${API_ORIGIN} ${MAP_HOSTS.join(" ")} ${PHOTO_HOSTS.join(" ")}`,
+  `connect-src 'self' ${API_ORIGIN} ${MAP_HOSTS.join(" ")} https://tr.wikipedia.org https://*.sentry.io`,
   // MapLibre çizimi blob: worker'da yapar; worker-src olmadan harita boş kalıyordu.
   "worker-src 'self' blob:",
   "child-src blob:",

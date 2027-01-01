@@ -330,19 +330,19 @@ function Pinned({
       onMouseLeave={() => onHover(null)}
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(rest.length ? null : lead)}
       onBlur={() => onHover(null)}
-      className={cn("press group flex min-h-11 min-w-11 flex-col items-center justify-end rounded-md pt-2", selected && "[&_.leaf]:shadow-[0_0_0_2.5px_#0B3440]")}
+      className={cn("press group flex min-h-11 min-w-11 flex-col items-center justify-end rounded-md pt-2", selected && "[&_.leaf]:shadow-[0_0_0_2.5px_#FFB547]")}
     >
       <Istif tiles={lead.tiles} score={lead.score} size={lead.size} />
       {labelled && (
         <span
           className={cn(
             "nums -mt-1 flex max-w-40 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[0.8125rem] font-semibold shadow-pill",
-            selected ? "bg-ink text-white" : "bg-surface text-ink"
+            selected ? "bg-ink text-ground" : "bg-surface text-ink"
           )}
         >
           <span className="truncate">{shortName(lead.name, lead.lat, lead.lng)}</span>
           {isUnusual(lead.score) && <span className={selected ? "" : "text-mark"}>{Math.round(lead.score)}</span>}
-          {rest.length > 0 && <span className={cn("rounded-full px-1.5", selected ? "bg-white/20" : "bg-rule")}>+{rest.length}</span>}
+          {rest.length > 0 && <span className={cn("rounded-full px-1.5", selected ? "bg-ground/15" : "bg-rule")}>+{rest.length}</span>}
         </span>
       )}
     </button>

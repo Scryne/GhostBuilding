@@ -1,7 +1,30 @@
 # GhostBuilding
 
-**Aynı konumun farklı uydu kaynaklarındaki karolarını karşılaştırıp sıradan konumlara göre sıra
-dışı olan farkları işaretleyen, her bulguyu kanıt karolarıyla gösteren OSINT harita aracı.**
+**Gizemli, perili ve açıklanamayan yerlerin uydu haritası: 1.514 yer, kaynaklı dosyalar ve aynı yerin yıllar içindeki
+görüntüleri. İkinci bölümü, uydu sağlayıcılarının sakladığı yerleri karoları karşılaştırarak arar.**
+
+![Gerçek uydu küresinin üstünde gizemli yerler, solda tür süzgeçleri ve liste](docs/screenshots/gizem-haritasi.webp)
+
+## Gizem haritası
+
+- **1.514 yer, 10 tür:** perili yerler, UFO olayları, kayıplar, yaratık efsaneleri, terk edilmiş yerler, hayalet adalar, yer
+  çizimleri, antik taşlar, göktaşı izleri, açıklanamayanlar.
+- **571 yerin dosyası Türkçe yazıldı** ve kaynağıyla karşılaştırıldı. Her dosya *anlatılanı* (söylence) *bilinenden* (kaynağın
+  dediği) ayırır ve durumunu söyler: açıklandı, tartışmalı, hâlâ gizemli. Kalan yerlerde hikâye uydurulmaz; dosyanın
+  yazılmadığı belirtilir ve kaynak verilir.
+- **Uydu:** her yere inilir, 2014'ten bugüne yıllar arasında gezilir, arazi yandan izlenir.
+- Arama, tür süzgeci, rastgele yer, yakındakiler ve topluluk oyu ("Açıklandı" / "Hâlâ gizemli").
+- Yerler ve dosyalar depodadır; sunucu kapalıyken de harita çalışır. Yalnız oylar veritabanındadır.
+
+| | |
+|---|---|
+| ![Göbekli Tepe dosyası: anlatılan, bilinen ve 2014 uydu görüntüsü](docs/screenshots/gizem-dosyasi.webp) | ![Machu Picchu arazisi yandan](docs/screenshots/gizem-yandan.webp) |
+| Dosya ve aynı yerin 2014'teki görüntüsü | "Yandan bak": yükselti verisiyle arazi |
+
+Uygulama hayalet ya da UFO bulmaz; kayda geçmiş anlatıları kaynağıyla gösterir. Yakın tarihli cinayet ve kayıp kişi dosyaları
+bilerek eklenmedi.
+
+## Gizlenen yerler
 
 Hassas tesisler uydu görüntülerinde çoğu zaman gizlenir: bir sağlayıcı bölgeyi bulanıklaştırır,
 bir başkası mozaikler, üçüncüsü eski bir çekimi gösterir. GhostBuilding bir koordinat için
@@ -18,7 +41,7 @@ gizleniyor: Esri'de bulanık bir yama, MapTiler'da piksel mozaiği.
 
 ![Aynı konum MapTiler Satellite altlığında: ada piksel mozaiğiyle örtülü](docs/screenshots/harita-ile-longue-maptiler.webp)
 
-## Ne yapar
+### Ne yapar
 
 | | |
 |---|---|
@@ -36,7 +59,7 @@ karşılaştıran "hayalet bina / gizli yapı" analizi, hava görüntüsünde bi
 (`BUILDING_DETECTOR_WEIGHTS`) verilmedikçe kapalıdır. Genel amaçlı bir COCO modeli yukarıdan bina
 tanımaz; açık olsaydı sonuç uydurma olurdu.
 
-## Nasıl ölçüldü
+### Nasıl ölçüldü
 
 Eşikler elle seçilmedi, `backend/scripts/calibrate_diff.py` ile ölçüldü:
 
@@ -70,7 +93,7 @@ fark sıradan konumların içinde kalıyor. Demo verisi yalnız bu taramadan gel
 
 ```
             ┌──────────── Next.js 16 (MapLibre) ─────────────┐
-            │ harita · bulgu sahnesi · keşfet · doğrulama    │
+            │ gizem haritası · gizlenen yerler · bulgular    │
             └──────────────────────┬─────────────────────────┘
                                    │ REST /api/v1
 ┌──────────────────────────────────▼──────────────────────────────────┐
@@ -93,11 +116,13 @@ Frontend: Next.js 16, React 19, MapLibre GL 6, Tailwind. Tasarım dili [DESIGN.m
 | Kaynak | Kullanım | Koşul |
 |---|---|---|
 | Esri World Imagery | Analiz karosu + altlık | Esri, Maxar, Earthstar Geographics atfı |
-| Esri Wayback | Tarihsel sürümler | Esri atfı |
+| Esri Wayback | Yıl kaydırıcısı, tarihsel sürümler | Esri atfı |
 | MapTiler Satellite | Analiz karosu + altlık | API anahtarı (`MAPTILER_API_KEY`), © MapTiler atfı |
 | IGN Géoplateforme ortofoto | Fransa'da üçüncü kaynak + altlık | Licence Ouverte Etalab 2.0, anahtarsız |
 | OpenStreetMap, OpenFreeMap | Harita altlığı, yer arama, (açıksa) bina verisi | ODbL, © OpenStreetMap contributors, © OpenMapTiles |
-| AWS Terrain Tiles | Kabartma; hazır görüntü olarak depoda, çalışırken istek atılmaz | SRTM, GMTED2010, ETOPO1, EU-DEM atfı |
+| Wikidata, Vikipedi | Gizemli yerlerin konumu ve dosyaların kaynağı | CC0; Vikipedi CC BY-SA, her dosyada bağlantı |
+| Wikimedia Commons | Yer fotoğrafları, Commons'tan gösterilir | Her fotoğrafta lisans ve yazar sayfasına bağlantı |
+| AWS Terrain Tiles | "Yandan bak" arazisi; kabartma zemin hazır görüntü olarak depoda | SRTM, GMTED2010, ETOPO1, EU-DEM atfı |
 
 Tüm istekler projeyi tanıtan sabit bir User-Agent ile yapılır. Atıflar her karonun yanında
 gösterilir. Ayrıntı: [docs/data-sources.md](docs/data-sources.md).
@@ -119,7 +144,8 @@ kuruldu. Eylül 2026'daki denetim, çalışan her parçanın gerçekten neyi öl
 Düzeltme de yapay zekâ ile yapıldı, ama ölçüme bağlandı. Kaynaklar resmî uçlara taşındı,
 kalibrasyon betiği yazıldı, eşikler taban dağılımından türetildi. Demo verisi gerçek taramayla
 üretildi, her davranış değişikliği bir regresyon testiyle sabitlendi. Aralık 2026 denetimi motoru, dağıtımı ve
-arayüzü yeniden ele aldı; bulgular ve kapanışları [docs/denetim-2026-12-30.md](docs/denetim-2026-12-30.md)'de.
+arayüzü yeniden ele aldı; bulgular ve kapanışları [docs/denetim-2026-12-30.md](docs/denetim-2026-12-30.md)'de. Ocak 2027'de gizem haritası
+eklendi: yerler Wikidata'dan toplandı, dosyaları yapay zekâ yazdı, iddialar kaynak makalede tek tek arandı.
 
 ## Kurulum
 
@@ -157,10 +183,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## Durum
 
-- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 115 test. CI her push'ta
+- Backend 346 test, ayrıca gerçek PostGIS üzerinde 14 test (yarışlar, mekânsal sorgular, oylar); ön yüz 125 test. CI her push'ta
   bunları, göçleri ve üretim yığınının açılışını koşar.
 - Bilinen açık: Pillow 13.0.0'da CVE-2026-137940. Düzeltme sürümü yayımlanana kadar bağımlılık denetimi bilerek kırmızı.
-- Lighthouse (mobil, yerel, 2027-01-01): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette ve girişte 100, bulguda 92-100, haritada 87.
+- Lighthouse (mobil, yerel, 2027-01-01): erişilebilirlik, en iyi uygulamalar ve SEO ana ekranda, yer sayfasında ve bulgularda 100;
+  gizlenen yerlerde 96, 100, 100. Performans: bulgular 100, gizlenen yerler 92, yer sayfası 68, ana ekran 65 (uydu küresi ve harita motoru).
 - Staging dağıtım iş akışı elle tetiklenir; henüz bir sunucu yok.
 
 ## Ekranlar

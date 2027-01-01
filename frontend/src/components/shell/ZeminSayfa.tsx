@@ -12,12 +12,12 @@ export function ZeminSayfa({ placeId, children }: { placeId?: string; children: 
   const place = REFERENCE_PLACES.find((p) => p.id === placeId);
   const at = place ?? { lat: 47.2, lng: -5.4 };
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden bg-[#8fc0c5]">
+    <div className="relative isolate min-h-dvh overflow-hidden bg-night">
       <SiteHeader />
       <div className="absolute inset-y-0 left-0 right-0 -z-10 lg:left-[34%]">
         <Zemin lat={at.lat} lng={at.lng} tilt={50} turn={-24} reach={{ x: 1500, y: 1500 }} first className="!-left-[60vw] !right-0 lg:!-left-[34vw]" />
       </div>
-      <div className="mx-auto grid min-h-dvh max-w-page items-center gap-6 px-4 pb-10 pt-24 lg:grid-cols-[28rem_1fr] lg:gap-16 lg:px-10 lg:pt-28">
+      <div className="mx-auto grid min-h-dvh max-w-page items-center gap-6 px-4 pb-10 pt-40 sm:pt-24 lg:grid-cols-[28rem_1fr] lg:gap-16 lg:px-10 lg:pt-28">
         <main id="icerik" className="order-2 w-full max-w-[28rem] justify-self-center lg:order-1">
           {children}
         </main>

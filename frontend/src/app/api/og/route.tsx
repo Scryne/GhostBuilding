@@ -2,12 +2,14 @@ import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { CATEGORIES, INK, MARK_BRIGHT } from "@/lib/domain";
 import { formatCoords, formatScore } from "@/lib/format";
+import { KINDS, subtitle } from "@/lib/gizem";
+import { findPlace } from "@/lib/gizem-sunucu";
 import { BASELINE_P99_SCORE } from "@/lib/score";
 
 const SIZE = { width: 1200, height: 630 };
-const GROUND = "#DCEBE7";
-const SEA = "#0F6F83";
-const SAND = "#E9B54A";
+const GROUND = "#12171A";
+const SEA = "#8A9798";
+const SAND = "#FFB547";
 
 /** Arası `gap` kadar açılmış istif: logoda sabit, bulguda puan kadar. */
 const Stack = ({ width, gap }: { width: number; gap: number }) => {
@@ -31,6 +33,28 @@ function numberParam(raw: string | null, min: number, max: number): number | nul
 
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
+  const place = findPlace(q.get("yer") ?? "");
+  if (place) {
+    return new ImageResponse(
+      (
+        <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 80, background: GROUND, color: INK }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", fontSize: 32, color: "#AAB4B3" }}>
+              <div style={{ width: 24, height: 24, borderRadius: 12, marginRight: 18, background: KINDS[place.tur].color }} />
+              {subtitle(place)}
+            </div>
+            <div style={{ fontSize: place.ad.length > 24 ? 76 : 104, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.05, marginTop: 28 }}>{place.ad}</div>
+            {place.baslik && <div style={{ fontSize: 42, lineHeight: 1.3, marginTop: 24, color: SAND }}>{place.baslik}</div>}
+          </div>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <Stack width={84} gap={18} />
+            <div style={{ fontSize: 36, fontWeight: 700, marginLeft: 24 }}>GhostBuilding</div>
+          </div>
+        </div>
+      ),
+      SIZE
+    );
+  }
   const category = Object.entries(CATEGORIES).find(([key]) => key === q.get("category"))?.[1];
   const score = numberParam(q.get("score"), 0, 100);
   const lat = numberParam(q.get("lat"), -90, 90);
@@ -43,7 +67,7 @@ export async function GET(request: NextRequest) {
           <Stack width={320} gap={70} />
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: "-0.03em" }}>GhostBuilding</div>
-            <div style={{ fontSize: 36, marginTop: 20, lineHeight: 1.3 }}>Uydu kaynaklarının aynı yer için anlaşamadığı noktalar.</div>
+            <div style={{ fontSize: 36, marginTop: 20, lineHeight: 1.3 }}>Perili yerler, UFO olayları, kayıplar ve eski taşlar tek haritada.</div>
           </div>
         </div>
       ),

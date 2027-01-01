@@ -101,7 +101,7 @@ function Ready({ history, dense }: { history: AnomalyHistory; dense: boolean }) 
                 <span
                   className={cn(
                     "relative block aspect-square overflow-hidden rounded-leaf bg-tint shadow-[0_0_0_2px_#fff]",
-                    selected && "shadow-[0_0_0_4px_#0B3440]"
+                    selected && "shadow-[0_0_0_4px_#FFB547]"
                   )}
                 >
                   <Tile src={f.src} alt="" sizes="192px" small />

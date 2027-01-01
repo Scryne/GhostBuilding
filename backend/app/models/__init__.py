@@ -5,6 +5,7 @@ from app.models.anomaly import Anomaly
 from app.models.anomaly_image import AnomalyImage
 from app.models.verification import Verification
 from app.models.scan_job import ScanJob
+from app.models.place_vote import PlaceVote
 
 # Expose models for Alembic
 __all__ = [
@@ -14,6 +15,7 @@ __all__ = [
     "AnomalyImage",
     "Verification",
     "ScanJob",
+    "PlaceVote",
     "AnomalyCategory",
     "AnomalyStatus",
     "ImageProvider",

@@ -63,9 +63,9 @@ export function Zemin({
   tiles = tiles.filter((t) => t.y >= 0 && t.y < n && (!tilt || ahead(t)));
   const within = (r: number) => (t: { x: number; y: number }) =>
     t.x * TILE < c.x + r && (t.x + 1) * TILE > c.x - r && t.y * TILE < c.y + r && (t.y + 1) * TILE > c.y - r;
-  const [centre, phone] = [within(200), within(750)];
+  const [centre, phone] = [within(200), within(tilt ? 1250 : 750)];
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-[#8fc0c5]", className)}>
+    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-night", className)}>
       <div className="absolute left-1/2 top-1/2 size-0" style={{ transform: tilt || turn ? `perspective(1400px) rotateX(${tilt}deg) rotateZ(${turn}deg)` : undefined }}>
         {tiles.map(({ x, y }) => (
           // Kabartma karosu depodan gelir, küçüktür ve zaten webp'dir: görsel iyileştiriciden geçmesi gerekmez.
@@ -78,10 +78,14 @@ export function Zemin({
             height={TILE}
             loading={first && centre({ x, y }) ? "eager" : "lazy"}
             decoding="async"
+            // Zemin süstür: yazıdan önce inmez, bağlantı önden getirilirken de istenmez.
+            fetchPriority="low"
             className={cn("absolute max-w-none", first && !phone({ x, y }) && "max-sm:hidden")}
             style={{ left: x * TILE - c.x, top: y * TILE - c.y }}
           />
         ))}
+        {/* Kabartma aydınlık üretilmiştir; karartma izlerin altında kalır. */}
+        <span className="absolute -inset-[2400px] bg-[#0a1316]/70" />
         {children}
       </div>
     </div>

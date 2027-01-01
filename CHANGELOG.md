@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Gizem haritası (Ocak 2027)
+- **Yeni açılış ekranı:** gerçek uydu küresinde 1.514 gizemli yer, 10 tür, 571 yazılı ve kaynaklı dosya; yıl kaydırıcısı (Esri
+  Wayback), yandan bakış, arama, rastgele yer, yakındakiler.
+- **Adresler:** her yerin sayfası `/yer/<ad>`. Uydu karşılaştırma haritası `/gizlenen`'e taşındı; eski `/?a=…` bağlantıları
+  sorgusuyla oraya yönlenir.
+- **Oy:** `GET /places/{id}/votes`, `PUT|DELETE /places/{id}/vote`, göç `a5`.
+- **Arayüz:** bütün sayfalar koyu dile geçti; telefonda ekrandan taşan hesap düğmesi düzeltildi.
+
 ### Aralık 2026 denetimi
 Ayrıntı: `docs/denetim-2026-12-30.md`.
 - **Arayüz yeniden yapıldı:** karolar merkezde (yan yana, perde, fark, değiştir; 1×/2×/4×), harita ve süzgeç durumu adreste,

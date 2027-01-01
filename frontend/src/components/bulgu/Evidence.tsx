@@ -172,7 +172,7 @@ export function Evidence({ detail, layout, onChanged }: { detail: AnomalyDetail;
                 <a href={`#topluluk-${detail.id}`} className={buttonClass("primary")}>
                   Oy verin
                 </a>
-                <Link href={`/?a=${detail.id}&lat=${detail.lat}&lng=${detail.lng}&z=15`} className={buttonClass("secondary")}>
+                <Link href={`/gizlenen?a=${detail.id}&lat=${detail.lat}&lng=${detail.lng}&z=15`} className={buttonClass("secondary")}>
                   <MapIcon className="size-4" aria-hidden />
                   Haritada göster
                 </Link>

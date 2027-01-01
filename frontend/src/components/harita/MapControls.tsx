@@ -51,7 +51,7 @@ export function ZoomControls({ className }: { className?: string }) {
       <IconButton label="Uzaklaştır" disabled={!ready} onClick={() => mapRef.current?.zoomOut()} className="hidden lg:inline-flex">
         <Minus className="size-5" aria-hidden />
       </IconButton>
-      <IconButton label="Haritayı eğ" aria-pressed={tilted} disabled={!ready} onClick={tilt} className="aria-pressed:bg-ink aria-pressed:text-white">
+      <IconButton label="Haritayı eğ" aria-pressed={tilted} disabled={!ready} onClick={tilt} className="aria-pressed:bg-ink aria-pressed:text-ground">
         <Rotate3d className="size-5" aria-hidden />
       </IconButton>
       <IconButton label="Konumuma git" disabled={!ready} onClick={locate}>
@@ -82,7 +82,7 @@ function BasemapPicker() {
               <span
                 aria-hidden
                 className={cn(
-                  "block aspect-[4/3] rounded-md bg-cover bg-center peer-checked:shadow-[0_0_0_2px_#F5FBFA,0_0_0_5px_#0B3440]",
+                  "block aspect-[4/3] rounded-md bg-cover bg-center peer-checked:shadow-[0_0_0_2px_#12171A,0_0_0_5px_#FFB547]",
                   "peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-sea",
                   id === "dark" && "brightness-[.4] saturate-50"
                 )}

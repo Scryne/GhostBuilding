@@ -32,7 +32,7 @@ from app.main import app  # noqa: E402
 @pytest_asyncio.fixture(autouse=True)
 async def clean() -> AsyncIterator[None]:
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE verifications, anomaly_images, anomalies, scan_jobs, users CASCADE"))
+        await conn.execute(text("TRUNCATE place_votes, verifications, anomaly_images, anomalies, scan_jobs, users CASCADE"))
     yield
 
 

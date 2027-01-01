@@ -18,6 +18,16 @@ Kimlik gerektiren uçlar `Authorization: Bearer <access_token>` ister. Hatalar `
 | `GET /anomalies/export` | | `format=json\|csv`, aynı süzgeçler. |
 | `GET /anomalies/tiles/compare` | | Bir koordinatın karolarını kayıt oluşturmadan karşılaştırır. MapTiler kotası harcadığı için ayrı sınırdadır. |
 
+## Gizemli yerler
+
+Yerlerin kendisi API'den değil, ön yüzün hazır dosyalarından gelir. API yalnız oyları tutar; bilinmeyen yer 404 döner.
+
+| Uç | Kimlik | Ne yapar |
+|---|---|---|
+| `GET /places/{id}/votes` | | Oy sayıları; oturum varsa kendi oyu. |
+| `PUT /places/{id}/vote` | ✓ | `{"vote": "EXPLAINED"\|"MYSTERY"}`. Kişi başı tek oy; yenisi eskisinin yerine geçer. |
+| `DELETE /places/{id}/vote` | ✓ | Oyu geri alır. |
+
 ## Tarama
 
 `POST /anomalies/scan` (kimlik gerekir): `{"lat": 51.6566, "lng": 5.708}`. Yanıt `task_id` ve `status_url` verir;

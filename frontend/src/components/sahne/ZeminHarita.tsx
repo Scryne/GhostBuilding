@@ -17,7 +17,7 @@ export default function ZeminHarita({ onMap }: { onMap: (map: MapLibre | null) =
     try {
       map = new MapLibre({
         container: element,
-        style: mapStyle(false, window.location.origin),
+        style: mapStyle(true, window.location.origin),
         interactive: false,
         attributionControl: false,
         fadeDuration: 0,

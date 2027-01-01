@@ -4,8 +4,19 @@
 > satır kusur değil, kayıt. Kapanış standardı: `ScryneOS/🎯 100-Command-Center/Kapanis-Standardi.md`
 
 **Ölçüm tarihi:** 2027-01-01. Aşağıdaki eski turlar kendi tarihlerinin kaydıdır; güncel olan ilk bölümdür.
-**Tek cümle:** Üç resmî uydu kaynağını kalibre edilmiş tabana göre karşılaştıran motor uçtan uca
+**Tek cümle:** 1.514 gizemli yerin uydu haritası ve kaynaklı dosyaları; ikinci bölümde üç resmî uydu kaynağını kalibre edilmiş tabana göre karşılaştıran motor uçtan uca
 çalışıyor; referans taramasında 20 tesisin 2'si işaretlendi, 7 kontrol konumunun hiçbiri.
+
+## Gizem haritası (2027-01-01)
+
+- **Ürünün açılışı değişti (Scryne kararı):** gizemli yerlerin gerçek uydu haritası. Uydu karşılaştırma aracı bütün işlevleriyle
+  `/gizlenen` altında. Kararlar `DESIGN.md`'de.
+- **İçerik:** 1.514 yer, 571 yazılı dosya. Kaynak `frontend/veri/yerler.json`; değişince `npm run yerler`. Çıktının kaynakla
+  eşleştiği, kimliklerin tekliği, çift kayıt ve yıl hataları testle tutulur.
+- **Ölçüm:** backend 346 + PostGIS'te 14, ön yüz 125 test; ruff, eslint, tsc temiz; `npm audit` 0. 12 ekran × 4 genişlik: 0 taşma,
+  axe 0 ihlal. Oy verme, değiştirme, geri alma ve sunucu kapalı hâli tarayıcıda denendi.
+- **Sınırlar:** 943 yerin dosyası yazılmadı, ekran bunu söyler. Yandan bakışta harita kaydırılınca kenarda bir karo boş
+  kalabiliyor (MapLibre'nin karo elemesi). Görüntüler ve fotoğraflar Esri, Wikimedia ve OpenFreeMap'ten canlı gelir.
 
 ## Baştan sona denetim (2026-12-31)
 

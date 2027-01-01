@@ -88,7 +88,7 @@ function Tone({ detail }: { detail: AnomalyDetail }) {
   return (
     <div ref={box} className={cn(!tone && "!m-0")}>
       {tone && (
-        <div className="kare-belir rounded-lg bg-sand/30 p-5" role="note">
+        <div className="kare-belir rounded-lg bg-sand/15 p-5" role="note">
           <p className="type-heading">{mostlyTone(tone) ? "Farkın çoğu renk tonu" : "Fark yalnız renk tonu değil"}</p>
           <p className="mt-1 text-[0.9375rem]">{toneSentence(tone, a, b, detail.images.length, percent)}</p>
         </div>

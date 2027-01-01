@@ -10,12 +10,18 @@ import { safeRedirect } from "@/lib/site";
 const PROTECTED = ["/profile", "/verify", "/settings", "/dashboard"];
 const GUEST_ONLY = ["/auth/login", "/auth/register"];
 
+/** Uydu karşılaştırma haritası "/" adresindeyken paylaşılan bağlantılar bu parametreleri taşır. */
+const OLD_MAP = ["a", "r", "lat", "altlik", "kategori", "puan", "referans"];
+
 const under = (path: string, roots: string[]) => roots.some((r) => path === r || path.startsWith(`${r}/`));
 
 export function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_COOKIE);
 
+  if (pathname === "/" && OLD_MAP.some((key) => searchParams.has(key))) {
+    return NextResponse.redirect(new URL(`/gizlenen${search}`, request.url));
+  }
   if (under(pathname, PROTECTED) && !hasSession) {
     const login = new URL("/auth/login", request.url);
     login.searchParams.set("redirect", pathname + search);
@@ -29,5 +35,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|maplibre).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|maplibre|veri/).*)"],
 };

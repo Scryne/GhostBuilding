@@ -436,3 +436,14 @@ export interface ApiError {
   detail?: string;
   retry_after_seconds?: number;
 }
+
+// ── Gizemli yer oyları (/places) ───────────────────────────────────────────
+
+export type PlaceVoteValue = "EXPLAINED" | "MYSTERY";
+
+export interface PlaceVoteSummary {
+  place_id: string;
+  explained: number;
+  mystery: number;
+  my_vote: PlaceVoteValue | null;
+}

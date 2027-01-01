@@ -17,3 +17,8 @@ it("girişliyken giriş sayfası güvenli adrese döner", () => {
   expect(visit("/auth/login?redirect=//kotu.site", true)).toBe("http://site.test/");
   expect(visit("/auth/reset-password", true)).toBeNull();
 });
+it("eski karşılaştırma haritası bağlantıları yeni adresine sorgusuyla gider", () => {
+  expect(visit("/?a=12&r=5844", false)).toBe("http://site.test/gizlenen?a=12&r=5844");
+  expect(visit("/", false)).toBeNull();
+  expect(visit("/?utm_source=x", false)).toBeNull();
+});
