@@ -83,7 +83,8 @@ söyler ya da söyleyen yere bir adım uzaktadır.
 - Harita ekranı tam sayfadır; denetimler ve tek panel onun üstünde yüzer. Panel aynı yerde listeyi, bulguyu ya da referans
   yerini gösterir. Telefonda panel alttan iki kademeli çekmecedir.
 - Bulgu sayfası sahneyle açılır: istif o yerin gerçek haritasının üstünde, haritayla aynı kamerada durur. Telefonda zemin
-  hazır kabartmadır; canlı harita yavaş cihazda sahneyi takar.
+  hazır kabartmadır; canlı harita yavaş cihazda sahneyi takar. Yerin adı, puanı ve "sıra dışı" bilgisi sahnenin içinde,
+  ilk ekrandadır.
 - Sahnenin altı kart yığını değildir; kanıt tam genişlikte bantlarla sürer: sıradan yerler arasındaki yeri, gerekçe, arşiv,
   topluluk ve künye.
 - Kart yalnız haritanın ya da kabartmanın üstünde yüzen panel, sahne ve form içindir. Bir bölümün içinde kart açılmaz.
@@ -113,5 +114,5 @@ söyler ya da söyleyen yere bir adım uzaktadır.
 
 - Sıra dışı olmayan hiçbir şeyi `mark` ile boyama.
 - Kapalı ya da eşik altı sinyali gizleme; nedenini yaz.
-- Sağlayıcı atfını kaldırma; dar ekranda düğmenin arkasına alınır.
+- Sağlayıcı atfını kaldırma; geniş ekranda adlar tek satırda durur, tamamı basınca açılır. Dar ekranda düğmenin arkasındadır.
 - Hesaplanmamış bir sonucu cümle olarak yazma.

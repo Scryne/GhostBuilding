@@ -78,7 +78,7 @@ export function Zemin({
             height={TILE}
             loading={first && centre({ x, y }) ? "eager" : "lazy"}
             decoding="async"
-            className={cn("absolute max-w-none", first && !phone({ x, y }) && "max-lg:hidden")}
+            className={cn("absolute max-w-none", first && !phone({ x, y }) && "max-sm:hidden")}
             style={{ left: x * TILE - c.x, top: y * TILE - c.y }}
           />
         ))}

@@ -18,7 +18,7 @@ export function Ufuk({
 }) {
   return (
     <div className={cn("relative isolate overflow-hidden", className)}>
-      <Zemin lat={CENTER.lat} lng={CENTER.lng} zoom={ZOOM} reach={{ x: 1100, y: 300 }} className="-z-10">
+      <Zemin lat={CENTER.lat} lng={CENTER.lng} zoom={ZOOM} reach={{ x: 1100, y: 300 }} first className="-z-10">
         {stacks.map((s) => {
           const at = offsetOn(CENTER, ZOOM, s);
           return (

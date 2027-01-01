@@ -157,10 +157,10 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## Durum
 
-- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 101 test. CI her push'ta
+- Backend 346 test, ayrıca gerçek PostGIS üzerinde 10 test (yarışlar, mekânsal sorgular); ön yüz 115 test. CI her push'ta
   bunları, göçleri ve üretim yığınının açılışını koşar.
 - Bilinen açık: Pillow 13.0.0'da CVE-2026-137940. Düzeltme sürümü yayımlanana kadar bağımlılık denetimi bilerek kırmızı.
-- Lighthouse (mobil, yerel, 2027-01-01): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette 97, bulguda 85, haritada 88.
+- Lighthouse (mobil, yerel, 2027-01-01): erişilebilirlik ve en iyi uygulamalar 100; performans keşfette ve girişte 100, bulguda 92-100, haritada 87.
 - Staging dağıtım iş akışı elle tetiklenir; henüz bir sunucu yok.
 
 ## Ekranlar
